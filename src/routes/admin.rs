@@ -73,6 +73,7 @@ pub async fn admin_page(
         site_description: site.site_description,
         site_allow_registration: site.allow_registration,
         site_allow_comments: site.allow_comments,
+        actor_id: user.id,
         actor_is_master: user.is_master,
         users: user_rows
             .into_iter()

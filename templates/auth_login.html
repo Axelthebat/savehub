@@ -23,7 +23,12 @@
 
       <div class="field">
         <label for="password">Senha</label>
-        <input id="password" name="password" type="password" required autocomplete="current-password" maxlength="128">
+        <div class="password-wrap">
+          <input id="password" name="password" type="password" required autocomplete="current-password" maxlength="128">
+          <button type="button" class="password-toggle-btn" data-password-toggle="password" aria-pressed="false" aria-label="Mostrar senha">
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+          </button>
+        </div>
       </div>
 
       <button type="submit" class="btn btn-primary btn-block">Entrar</button>

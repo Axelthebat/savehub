@@ -59,7 +59,7 @@
           {% for img in save.images %}
             {% if loop.first %}
               <button type="button" class="gallery-zoom-btn" id="gallery-zoom-trigger" aria-label="Ampliar imagem">
-                <img id="gallery-main-image" src="{{ img.url }}" alt="Screenshot principal de {{ save.title }}" decoding="async">
+                <img id="gallery-main-image" src="{{ img.url }}" alt="Screenshot 1 de {{ save.title }}" width="1280" height="720" decoding="async" fetchpriority="high">
                 <span class="gallery-zoom-hint" aria-hidden="true">Ampliar</span>
               </button>
             {% endif %}
@@ -72,9 +72,11 @@
                 type="button"
                 class="gallery-thumb-btn{% if loop.first %} active{% endif %}"
                 data-gallery-src="{{ img.url }}"
+                data-gallery-alt="Screenshot {{ loop.index }} de {{ save.title }}"
                 aria-label="Ver screenshot {{ loop.index }}"
+                aria-pressed="{% if loop.first %}true{% else %}false{% endif %}"
               >
-                <img src="{{ img.url }}" alt="" loading="lazy">
+                <img src="{{ img.url }}" alt="" width="160" height="90" loading="lazy" decoding="async">
                 {% if img.is_cover %}
                   <span class="thumb-cover-pill">Capa</span>
                 {% endif %}
@@ -108,12 +110,15 @@
     <section id="versions" class="panel versions-panel" aria-labelledby="versions-heading">
       <div class="panel-header-row">
         <h2 id="versions-heading">Histórico de versões ({{ versions.len() }})</h2>
-        <span class="badge badge-muted">Estilo commits</span>
+        <span class="badge badge-muted">Histórico</span>
       </div>
 
       {% if can_manage %}
         <details class="version-upload-drawer">
-          <summary class="btn btn-secondary btn-sm">Publicar nova versão</summary>
+          <summary class="btn btn-secondary btn-sm">
+            <span>Publicar nova versão</span>
+            <svg class="icon summary-chevron" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#chevron-down"></use></svg>
+          </summary>
           <form method="post" action="/saves/{{ save.id }}/versions" enctype="multipart/form-data" class="version-form">
             <div class="form-grid-2">
               <div class="field">
@@ -122,11 +127,12 @@
               </div>
               <div class="field">
                 <label for="version_file">Novo arquivo <span class="req">*</span></label>
-                <input id="version_file" name="save_file" type="file" required accept=".zip,.7z,.rar,.tar,.gz,.tgz,.xz,.zst,.bz2,.sav,.save,.bin,.dat,.sl2,.bak,.gci,.psv,.mcr,.mcd,.srm,.ess,.fos,.sv,.bks,.savegame,.dsv,.xml,.json,.psu,.cbs,.max,.sps,.xps,.sfo,.pfd,.vmp,.raw">
+                <input id="version_file" name="save_file" type="file" required aria-describedby="version-file-hint" accept=".zip,.7z,.rar,.tar,.gz,.tgz,.xz,.zst,.bz2,.sav,.save,.bin,.dat,.sl2,.bak,.gci,.psv,.mcr,.mcd,.srm,.ess,.fos,.sv,.bks,.savegame,.dsv,.xml,.json,.psu,.cbs,.max,.sps,.xps,.sfo,.pfd,.vmp,.raw">
+                <span id="version-file-hint" class="field-hint">Arquivos compactados ou saves nativos (máx. 200 MB por padrão).</span>
               </div>
             </div>
             <div class="field">
-              <label for="changelog">O que mudou (mensagem do commit) <span class="req">*</span></label>
+              <label for="changelog">Notas desta versão <span class="req">*</span></label>
               <input id="changelog" name="changelog" type="text" maxlength="1000" required placeholder="Ex.: Adicionadas armas da DLC e corrigido slot 2">
             </div>
             <div>
@@ -147,14 +153,15 @@
               </div>
               <div class="commit-meta tabular">
                 <a href="/u/{{ v.author_username }}">{{ v.author_username }}</a>
-                <span>·</span>
+                <span aria-hidden="true">·</span>
                 <time>{{ v.created_at_human }}</time>
-                <span>·</span>
+                <span aria-hidden="true">·</span>
                 <code>{{ v.sha_short }}</code>
-                <span>·</span>
+                <span aria-hidden="true">·</span>
                 <span>{{ v.file_size_human }}</span>
-                <span>·</span>
-                <span>{{ v.downloads_count }} downloads</span>
+                <span aria-hidden="true">·</span>
+                <span>{{ v.downloads_count }} {% if v.downloads_count == 1 %}download{% else %}downloads{% endif %}</span>
+                <span aria-hidden="true">·</span>
                 <span class="commit-rev">#{{ v.version_number }}</span>
               </div>
             </div>
@@ -179,7 +186,7 @@
             </div>
           </form>
         {% else %}
-          <p class="field-hint"><a href="/login">Entre na sua conta</a> para comentar neste save.</p>
+          <p class="field-hint"><a href="/login?next=/saves/{{ save.id }}#comments">Entre na sua conta</a> para comentar neste save.</p>
         {% endif %}
       {% else %}
         <p class="field-hint">Comentários estão desativados nesta instância.</p>
@@ -194,7 +201,7 @@
               <div class="comment-header">
                 <a class="comment-author" href="/u/{{ c.author_username }}">
                   {% if let Some(av) = c.author_avatar_url %}
-                    <img class="avatar-sm" src="{{ av }}" alt="">
+                    <img class="avatar-sm" src="{{ av }}" alt="" width="32" height="32" loading="lazy" decoding="async">
                   {% else %}
                     <span class="avatar-sm avatar-fallback" aria-hidden="true">{{ c.author_initials }}</span>
                   {% endif %}
@@ -208,8 +215,8 @@
                 <div class="comment-meta-right">
                   <time class="comment-time">{{ c.created_at_human }}</time>
                   {% if c.can_delete %}
-                    <form method="post" action="/saves/{{ save.id }}/comments/{{ c.id }}/delete" class="inline-form">
-                      <button type="submit" class="btn btn-danger btn-xs">Excluir</button>
+                    <form method="post" action="/saves/{{ save.id }}/comments/{{ c.id }}/delete" class="inline-form" data-confirm="Excluir este comentário permanentemente?">
+                      <button type="submit" class="btn btn-danger btn-xs" aria-label="Excluir comentário de {{ c.author_username }}">Excluir</button>
                     </form>
                   {% endif %}
                 </div>
@@ -225,22 +232,12 @@
   <aside class="detail-sidebar" aria-label="Arquivo e metadados">
     <section class="panel download-panel">
       <a class="btn btn-download btn-block" href="/saves/{{ save.id }}/download">
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
+        <svg class="icon" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#download"></use></svg>
         Baixar save
       </a>
 
       <button type="button" class="btn btn-secondary btn-block share-open-btn" data-dialog-open="share-dialog">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="18" cy="5" r="3"></circle>
-          <circle cx="6" cy="12" r="3"></circle>
-          <circle cx="18" cy="19" r="3"></circle>
-          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-        </svg>
+        <svg class="icon" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#share-2"></use></svg>
         Compartilhar
       </button>
 
@@ -248,38 +245,26 @@
         {% if can_vote %}
           <form method="post" action="/saves/{{ save.id }}/vote" class="vote-form-grow">
             <input type="hidden" name="value" value="1">
-            <button type="submit" class="vote-btn vote-btn-block{% if user_vote == 1 %} active-like{% endif %}" aria-label="Curtir save">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"></path>
-                <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
-              </svg>
+            <button type="submit" class="vote-btn vote-btn-block{% if user_vote == 1 %} active-like{% endif %}" aria-label="Curtir save ({{ likes }})" aria-pressed="{% if user_vote == 1 %}true{% else %}false{% endif %}">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#thumbs-up"></use></svg>
               <span class="tabular">{{ likes }}</span>
             </button>
           </form>
           <form method="post" action="/saves/{{ save.id }}/vote" class="vote-form-grow">
             <input type="hidden" name="value" value="-1">
-            <button type="submit" class="vote-btn vote-btn-block{% if user_vote == -1 %} active-dislike{% endif %}" aria-label="Não curtir save">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z"></path>
-                <path d="M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path>
-              </svg>
+            <button type="submit" class="vote-btn vote-btn-block{% if user_vote == -1 %} active-dislike{% endif %}" aria-label="Não curtir save ({{ dislikes }})" aria-pressed="{% if user_vote == -1 %}true{% else %}false{% endif %}">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#thumbs-down"></use></svg>
               <span class="tabular">{{ dislikes }}</span>
             </button>
           </form>
         {% else %}
           <span class="vote-static tabular" title="Curtidas">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"></path>
-              <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
-            </svg>
-            {{ likes }}
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#thumbs-up"></use></svg>
+            <span class="sr-only">Curtidas: </span>{{ likes }}
           </span>
           <span class="vote-static tabular" title="Não curtidas">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z"></path>
-              <path d="M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path>
-            </svg>
-            {{ dislikes }}
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#thumbs-down"></use></svg>
+            <span class="sr-only">Não curtidas: </span>{{ dislikes }}
           </span>
         {% endif %}
       </div>
@@ -309,7 +294,10 @@
           <dt>SHA-256</dt>
           <dd>
             <code id="save-sha256" class="hash-box">{{ save.file_sha256 }}</code>
-            <button type="button" class="btn btn-secondary btn-xs" data-copy-target="save-sha256" data-copy-label="Hash SHA-256 copiado." data-feedback-target="copy-feedback">Copiar hash</button>
+            <button type="button" class="btn btn-secondary btn-xs" data-copy-target="save-sha256" data-copy-label="Hash SHA-256 copiado." data-feedback-target="copy-feedback">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#copy"></use></svg>
+              Copiar hash
+            </button>
             <span id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></span>
           </dd>
         </div>
@@ -335,10 +323,7 @@
     <div class="modal-header">
       <h2 id="share-dialog-title">Compartilhar save</h2>
       <button type="button" class="icon-close-btn" data-dialog-close="share-dialog" aria-label="Fechar janela">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
+        <svg class="icon" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#x"></use></svg>
       </button>
     </div>
 
@@ -348,7 +333,10 @@
           <span class="share-highlight-label">Novo link curto pronto</span>
           <div class="share-input-row">
             <input type="text" readonly id="highlighted-share-input" value="{{ new_url }}" aria-label="Novo link curto">
-            <button type="button" class="btn btn-primary btn-sm" data-copy-value="{{ new_url }}" data-feedback-target="share-copy-feedback" data-copy-label="Link curto copiado!">Copiar</button>
+            <button type="button" class="btn btn-primary btn-sm" data-copy-value="{{ new_url }}" data-feedback-target="share-copy-feedback" data-copy-label="Link curto copiado!" aria-label="Copiar novo link curto">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#copy"></use></svg>
+              Copiar
+            </button>
           </div>
         </div>
       {% endif %}
@@ -357,7 +345,10 @@
         <label for="canonical-share-input">Link direto da página</label>
         <div class="share-input-row">
           <input type="text" readonly id="canonical-share-input" value="{{ canonical_url }}">
-          <button type="button" class="btn btn-secondary btn-sm" data-copy-value="{{ canonical_url }}" data-feedback-target="share-copy-feedback" data-copy-label="Link da página copiado!">Copiar</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-value="{{ canonical_url }}" data-feedback-target="share-copy-feedback" data-copy-label="Link da página copiado!" aria-label="Copiar link direto da página">
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#copy"></use></svg>
+            Copiar
+          </button>
         </div>
       </div>
 
@@ -385,15 +376,20 @@
               {% for link in share_links %}
                 <li class="share-link-item{% if link.is_expired %} is-expired{% endif %}">
                   <div class="share-link-info">
-                    <code class="share-code">{{ link.short_url }}</code>
+                    <div class="share-code-row">
+                      <code class="share-code">{{ link.short_url }}</code>
+                      {% if link.is_expired %}
+                        <span class="badge badge-danger-solid">Expirado</span>
+                      {% endif %}
+                    </div>
                     <span class="share-link-meta tabular">{{ link.expiry_label }} · {{ link.clicks_count }} cliques</span>
                   </div>
                   <div class="share-link-actions">
                     {% if !link.is_expired %}
-                      <button type="button" class="btn btn-secondary btn-xs" data-copy-value="{{ link.short_url }}" data-feedback-target="share-copy-feedback" data-copy-label="Link curto copiado!">Copiar</button>
+                      <button type="button" class="btn btn-secondary btn-xs" data-copy-value="{{ link.short_url }}" data-feedback-target="share-copy-feedback" data-copy-label="Link curto copiado!" aria-label="Copiar link curto {{ link.short_url }}">Copiar</button>
                     {% endif %}
-                    <form method="post" action="/saves/{{ save.id }}/share/{{ link.id }}/delete" class="inline-form">
-                      <button type="submit" class="btn btn-danger btn-xs">Revogar</button>
+                    <form method="post" action="/saves/{{ save.id }}/share/{{ link.id }}/delete" class="inline-form" data-confirm="Revogar este link curto permanentemente?">
+                      <button type="submit" class="btn btn-danger btn-xs" aria-label="Revogar link curto {{ link.short_url }}">Revogar</button>
                     </form>
                   </div>
                 </li>
@@ -409,12 +405,18 @@
 {% if !save.images.is_empty() %}
   <dialog id="lightbox-dialog" class="lightbox-dialog" aria-label="Visualização ampliada da screenshot">
     <button type="button" class="lightbox-close" data-dialog-close="lightbox-dialog" aria-label="Fechar imagem ampliada">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-      </svg>
+      <svg class="icon" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#x"></use></svg>
     </button>
-    <img id="lightbox-image" src="" alt="Screenshot ampliada de {{ save.title }}">
+    {% if save.images.len() > 1 %}
+      <button type="button" class="gallery-nav-btn gallery-prev" id="lightbox-prev" aria-label="Screenshot anterior">
+        <svg class="icon" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#chevron-left"></use></svg>
+      </button>
+      <button type="button" class="gallery-nav-btn gallery-next" id="lightbox-next" aria-label="Próxima screenshot">
+        <svg class="icon" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#chevron-right"></use></svg>
+      </button>
+    {% endif %}
+    <img id="lightbox-image" alt="Screenshot ampliada de {{ save.title }}">
+    <p id="lightbox-counter" class="lightbox-counter tabular" aria-live="polite">1 / {{ save.images.len() }}</p>
   </dialog>
 {% endif %}
 {% endblock %}

@@ -12,8 +12,8 @@
   {% endif %}
 
   <form method="post" action="/setup" class="panel save-form">
-    <section class="settings-section">
-      <h2>Instância</h2>
+    <section class="settings-section" aria-labelledby="setup-instance-heading">
+      <h2 id="setup-instance-heading">Instância</h2>
       <div class="form-grid-2">
         <div class="field">
           <label for="site_name">Nome da instância <span class="req">*</span></label>
@@ -37,14 +37,15 @@
       </div>
     </section>
 
-    <section class="settings-section">
-      <h2>Conta Admin Master</h2>
+    <section class="settings-section" aria-labelledby="setup-master-heading">
+      <h2 id="setup-master-heading">Conta Admin Master</h2>
       <p class="field-hint">A conta Master não pode ser rebaixada ou banida por outros administradores e gerencia toda a instância.</p>
 
       <div class="form-grid-2">
         <div class="field">
           <label for="username">Usuário Master <span class="req">*</span></label>
-          <input id="username" name="username" type="text" required minlength="3" maxlength="32" value="{{ username }}" placeholder="ex.: admin_master" autocomplete="username">
+          <input id="username" name="username" type="text" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" value="{{ username }}" placeholder="ex.: admin_master" autocomplete="username" aria-describedby="username-hint">
+          <span id="username-hint" class="field-hint">3 a 32 caracteres: letras, números, “-” e “_”.</span>
         </div>
         <div class="field">
           <label for="email">E-mail <span class="req">*</span></label>
@@ -55,11 +56,22 @@
       <div class="form-grid-2">
         <div class="field">
           <label for="password">Senha (mínimo 10 caracteres) <span class="req">*</span></label>
-          <input id="password" name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password">
+          <div class="password-wrap">
+            <input id="password" name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password" aria-describedby="password-hint">
+            <button type="button" class="password-toggle-btn" data-password-toggle="password" aria-pressed="false" aria-label="Mostrar senha">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+            </button>
+          </div>
+          <span id="password-hint" class="field-hint">Mínimo de 10 caracteres.</span>
         </div>
         <div class="field">
           <label for="password_confirm">Confirmar senha <span class="req">*</span></label>
-          <input id="password_confirm" name="password_confirm" type="password" required minlength="10" maxlength="128" autocomplete="new-password">
+          <div class="password-wrap">
+            <input id="password_confirm" name="password_confirm" type="password" required minlength="10" maxlength="128" autocomplete="new-password">
+            <button type="button" class="password-toggle-btn" data-password-toggle="password_confirm" aria-pressed="false" aria-label="Mostrar confirmação de senha">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+            </button>
+          </div>
         </div>
       </div>
     </section>

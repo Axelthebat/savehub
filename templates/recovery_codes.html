@@ -2,9 +2,14 @@
 
 {% block content %}
 <div class="auth-wrapper">
-  <section class="panel recovery-card">
-    <h1>{{ heading }}</h1>
+  <section class="panel recovery-card" aria-labelledby="recovery-heading">
+    <h1 id="recovery-heading">{{ heading }}</h1>
     <p class="auth-subtitle">{{ subtitle }}</p>
+
+    <div class="alert alert-warning" role="alert">
+      <svg class="icon" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#alert-circle"></use></svg>
+      <span><strong>Atenção:</strong> salve estes códigos em um local seguro agora. Eles são de uso único e não serão exibidos novamente após você sair desta página.</span>
+    </div>
 
     <div class="codes-grid" id="recovery-codes-block">
       {% for code in codes %}
@@ -20,7 +25,23 @@
         data-copy-label="Todos os códigos foram copiados."
         data-feedback-target="codes-copy-feedback"
       >
+        <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#copy"></use></svg>
         Copiar todos os códigos
+      </button>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        data-download-codes="recovery-codes-block"
+      >
+        <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#download"></use></svg>
+        Baixar .txt
+      </button>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        data-print
+      >
+        Imprimir
       </button>
       <a class="btn btn-primary" href="{{ continue_url }}">{{ continue_label }}</a>
     </div>

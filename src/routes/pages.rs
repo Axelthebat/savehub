@@ -14,7 +14,7 @@ use crate::markdown::{DescriptionFormat, render_sanitized_markdown};
 use crate::state::AppState;
 use crate::templates::{
     CatalogGridData, CommentView, IndexTemplate, NavState, OgMeta, PageLink, SaveDetailTemplate,
-    SaveDetailView, SaveGridPartial, SaveVersionView, ShareLinkView, build_catalog_url,
+    SaveDetailView, SaveGridPartial, SaveVersionView, ShareLinkView, TagHref, build_catalog_url,
     build_platform_links, build_tag_links, card_from_row, normalize_tags, request_base_url,
     summarize_text,
 };
@@ -69,9 +69,17 @@ pub async fn catalog_page(
         page_size: PAGE_SIZE,
     };
 
-    let (rows, total_count) = saves::search_saves(&state.pool, &search_params).await?;
+    let (mut rows, total_count) = saves::search_saves(&state.pool, &search_params).await?;
     let total_pages = ((total_count + PAGE_SIZE - 1) / PAGE_SIZE).max(1);
     let page = requested_page.min(total_pages);
+    if total_count > 0 && rows.is_empty() && requested_page > total_pages {
+        let clamped_params = SaveSearchParams {
+            page,
+            ..search_params
+        };
+        let (clamped_rows, _) = saves::search_saves(&state.pool, &clamped_params).await?;
+        rows = clamped_rows;
+    }
 
     let saves_view = rows.into_iter().map(card_from_row).collect();
     let prev_url = if page > 1 {
@@ -114,13 +122,26 @@ pub async fn catalog_page(
     let clear_url = build_catalog_url("", "", &[], "recent", &view_mode, 1);
 
     let has_filters = has_query || !platform.is_empty() || !active_tags.is_empty();
+    let active_filter_count =
+        usize::from(has_query) + usize::from(!platform.is_empty()) + active_tags.len();
+    let remove_tag_links = active_tags
+        .iter()
+        .map(|t| {
+            let tags_without_t: Vec<String> =
+                active_tags.iter().filter(|x| *x != t).cloned().collect();
+            TagHref {
+                label: t.clone(),
+                url: build_catalog_url(&q, &platform, &tags_without_t, &sort_str, &view_mode, 1),
+            }
+        })
+        .collect();
+    let tag_csv = active_tags.join(",");
     let grid = CatalogGridData {
         saves: saves_view,
         total_count,
         total_pages,
         query: q.clone(),
         platform: platform.clone(),
-        active_tags: active_tags.clone(),
         sort: sort_str.clone(),
         view_mode: view_mode.clone(),
         grid_view_url,
@@ -130,6 +151,9 @@ pub async fn catalog_page(
         page_links,
         clear_url,
         has_filters,
+        active_filter_count,
+        remove_tag_links,
+        tag_csv,
     };
 
     let is_boosted = headers

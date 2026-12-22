@@ -1,10 +1,16 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% if is_private_owner_notice %}
+  <div class="alert alert-info" role="status">
+    Seu perfil está privado — apenas você e administradores conseguem vê-lo.
+  </div>
+{% endif %}
+
 <section class="panel profile-header" aria-labelledby="profile-heading">
   <div class="profile-identity-row">
     {% if let Some(av) = avatar_url %}
-      <img class="avatar-xl" src="{{ av }}" alt="Avatar de {{ profile_username }}">
+      <img class="avatar-xl" src="{{ av }}" alt="Avatar de {{ profile_username }}" width="96" height="96" decoding="async">
     {% else %}
       <div class="avatar-xl avatar-fallback" aria-hidden="true">{{ profile_initials }}</div>
     {% endif %}
@@ -43,38 +49,26 @@
       {% if can_vote %}
         <form method="post" action="/u/{{ profile_username }}/vote" class="inline-form">
           <input type="hidden" name="value" value="1">
-          <button type="submit" class="vote-btn{% if user_vote == 1 %} active-like{% endif %}" aria-label="Curtir perfil">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"></path>
-              <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
-            </svg>
+          <button type="submit" class="vote-btn{% if user_vote == 1 %} active-like{% endif %}" aria-label="Curtir perfil ({{ likes }})" aria-pressed="{% if user_vote == 1 %}true{% else %}false{% endif %}">
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#thumbs-up"></use></svg>
             <span class="tabular">{{ likes }}</span>
           </button>
         </form>
         <form method="post" action="/u/{{ profile_username }}/vote" class="inline-form">
           <input type="hidden" name="value" value="-1">
-          <button type="submit" class="vote-btn{% if user_vote == -1 %} active-dislike{% endif %}" aria-label="Não curtir perfil">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z"></path>
-              <path d="M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path>
-            </svg>
+          <button type="submit" class="vote-btn{% if user_vote == -1 %} active-dislike{% endif %}" aria-label="Não curtir perfil ({{ dislikes }})" aria-pressed="{% if user_vote == -1 %}true{% else %}false{% endif %}">
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#thumbs-down"></use></svg>
             <span class="tabular">{{ dislikes }}</span>
           </button>
         </form>
       {% else %}
         <span class="vote-static tabular" title="Curtidas">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"></path>
-            <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
-          </svg>
-          {{ likes }}
+          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#thumbs-up"></use></svg>
+          <span class="sr-only">Curtidas: </span>{{ likes }}
         </span>
         <span class="vote-static tabular" title="Não curtidas">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z"></path>
-            <path d="M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path>
-          </svg>
-          {{ dislikes }}
+          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#thumbs-down"></use></svg>
+          <span class="sr-only">Não curtidas: </span>{{ dislikes }}
         </span>
       {% endif %}
     </div>
@@ -103,7 +97,8 @@
 
     {% if saves.is_empty() %}
       <div class="empty-state">
-        <h2>Nenhum save publicado ainda</h2>
+        <svg class="icon empty-state-icon" width="36" height="36" aria-hidden="true"><use href="/static/icons.svg#box"></use></svg>
+        <h3>Nenhum save publicado ainda</h3>
         {% if is_owner %}
           <a class="btn btn-primary" href="/saves/new">Publicar primeiro save</a>
         {% endif %}
@@ -114,7 +109,7 @@
           <article class="save-card">
             <a class="card-cover-link" href="/saves/{{ save.id }}" tabindex="-1" aria-hidden="true">
               {% if let Some(cover) = save.cover_url %}
-                <img class="card-cover" src="{{ cover }}" alt="" loading="lazy">
+                <img class="card-cover" src="{{ cover }}" alt="" width="640" height="360" loading="lazy" decoding="async">
               {% else %}
                 <div class="card-cover auto-cover auto-cover-theme-{{ save.cover_theme }}">
                   <span class="auto-cover-initials">{{ save.game_initials }}</span>
@@ -122,12 +117,35 @@
                 </div>
               {% endif %}
               <span class="badge badge-platform card-platform-overlay">{{ save.platform }}</span>
+              <span class="card-hover-cta">Abrir save</span>
             </a>
             <div class="card-body">
               <p class="card-game">{{ save.game_name }}</p>
               <h3 class="card-title"><a href="/saves/{{ save.id }}">{{ save.title }}</a></h3>
+
+              {% if !save.tags.is_empty() %}
+                <ul class="card-tags" aria-label="Tags">
+                  {% for tag in save.tags %}
+                    <li><span class="tag-inline">#{{ tag }}</span></li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+
               <div class="card-meta">
-                <span class="tabular">{{ save.file_size_human }} · {{ save.downloads_count }} downloads</span>
+                <div class="meta-author-group">
+                  <a class="meta-author" href="/u/{{ save.author_username }}">{{ save.author_username }}</a>
+                  <span aria-hidden="true">·</span>
+                  <time class="meta-date tabular">{{ save.created_at_human }}</time>
+                </div>
+                <span class="meta-stats tabular">
+                  <span>{{ save.file_size_human }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="meta-dl" title="Downloads">
+                    <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#download"></use></svg>
+                    <span>{{ save.downloads_count }}</span>
+                    <span class="sr-only">downloads</span>
+                  </span>
+                </span>
               </div>
             </div>
           </article>
@@ -153,7 +171,7 @@
           </div>
         </form>
       {% else %}
-        <p class="field-hint"><a href="/login">Entre na sua conta</a> para deixar um comentário neste perfil.</p>
+        <p class="field-hint"><a href="/login?next=/u/{{ profile_username }}#comments">Entre na sua conta</a> para deixar um comentário neste perfil.</p>
       {% endif %}
     {% else %}
       <p class="field-hint">Comentários estão desativados nesta instância.</p>
@@ -168,7 +186,7 @@
             <div class="comment-header">
               <a class="comment-author" href="/u/{{ c.author_username }}">
                 {% if let Some(av) = c.author_avatar_url %}
-                  <img class="avatar-sm" src="{{ av }}" alt="">
+                  <img class="avatar-sm" src="{{ av }}" alt="" width="32" height="32" loading="lazy" decoding="async">
                 {% else %}
                   <span class="avatar-sm avatar-fallback" aria-hidden="true">{{ c.author_initials }}</span>
                 {% endif %}
@@ -182,8 +200,8 @@
               <div class="comment-meta-right">
                 <time class="comment-time">{{ c.created_at_human }}</time>
                 {% if c.can_delete %}
-                  <form method="post" action="/u/{{ profile_username }}/comments/{{ c.id }}/delete" class="inline-form">
-                    <button type="submit" class="btn btn-danger btn-xs">Excluir</button>
+                  <form method="post" action="/u/{{ profile_username }}/comments/{{ c.id }}/delete" class="inline-form" data-confirm="Excluir este comentário permanentemente?">
+                    <button type="submit" class="btn btn-danger btn-xs" aria-label="Excluir comentário de {{ c.author_username }}">Excluir</button>
                   </form>
                 {% endif %}
               </div>

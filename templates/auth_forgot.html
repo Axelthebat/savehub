@@ -28,12 +28,23 @@
 
       <div class="field">
         <label for="new_password">Nova senha (mín. 8 caracteres)</label>
-        <input id="new_password" name="new_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+        <div class="password-wrap">
+          <input id="new_password" name="new_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" aria-describedby="new-password-hint">
+          <button type="button" class="password-toggle-btn" data-password-toggle="new_password" aria-pressed="false" aria-label="Mostrar nova senha">
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+          </button>
+        </div>
+        <span id="new-password-hint" class="field-hint">Mínimo de 8 caracteres.</span>
       </div>
 
       <div class="field">
         <label for="new_password_confirm">Confirmar nova senha</label>
-        <input id="new_password_confirm" name="new_password_confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+        <div class="password-wrap">
+          <input id="new_password_confirm" name="new_password_confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+          <button type="button" class="password-toggle-btn" data-password-toggle="new_password_confirm" aria-pressed="false" aria-label="Mostrar confirmação de senha">
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+          </button>
+        </div>
       </div>
 
       <button type="submit" class="btn btn-primary btn-block">Redefinir senha</button>

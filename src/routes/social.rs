@@ -210,6 +210,7 @@ pub async fn public_profile_page(
         is_banned: target.is_banned,
         is_owner,
         is_private_hidden: !can_view_full,
+        is_private_owner_notice: is_owner && !target.profile_public,
         bio: if can_view_full {
             target.bio
         } else {

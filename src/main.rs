@@ -12,11 +12,15 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use axum::Router;
-use axum::extract::DefaultBodyLimit;
-use axum::middleware;
+use axum::extract::{DefaultBodyLimit, Request};
+use axum::http::{StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::Response;
 use axum::routing::{get, post};
 use sqlx::postgres::PgPoolOptions;
 use tokio::fs;
+use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 use tower_http::services::ServeDir;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
@@ -166,9 +170,26 @@ pub fn build_router(state: AppState) -> Router {
             state.clone(),
             csrf_origin_middleware,
         ))
+        .layer(middleware::from_fn(static_cache_headers_middleware))
         .layer(middleware::from_fn(security_headers_middleware))
+        .layer(
+            CompressionLayer::new()
+                .compress_when(DefaultPredicate::new().and(NotForContentType::new("font/woff2"))),
+        )
         .layer(TraceLayer::new_for_http())
         .with_state(state)
+}
+
+async fn static_cache_headers_middleware(req: Request, next: Next) -> Response {
+    let is_static = req.uri().path().starts_with("/static/");
+    let mut resp = next.run(req).await;
+    if is_static && (resp.status().is_success() || resp.status() == StatusCode::NOT_MODIFIED) {
+        resp.headers_mut().insert(
+            header::CACHE_CONTROL,
+            header::HeaderValue::from_static("public, max-age=31536000, immutable"),
+        );
+    }
+    resp
 }
 
 #[tokio::main]

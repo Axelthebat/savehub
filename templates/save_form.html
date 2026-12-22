@@ -17,7 +17,7 @@
     <div class="alert alert-error" role="alert">{{ err }}</div>
   {% endif %}
 
-  <form class="panel save-form" method="post" action="{{ action_url }}" enctype="multipart/form-data">
+  <form class="panel save-form" method="post" action="{{ action_url }}" enctype="multipart/form-data" data-upload-progress>
     <div class="form-grid-2">
       <div class="field">
         <label for="game-name">Nome do jogo <span class="req">*</span></label>
@@ -31,6 +31,7 @@
           value="{{ game_name }}"
           placeholder="Ex.: Elden Ring"
           autocomplete="off"
+          {% if !game_suggestions.is_empty() %}aria-describedby="game-name-hint"{% endif %}
         >
         {% if !game_suggestions.is_empty() %}
           <datalist id="game-suggestions-list">
@@ -38,7 +39,7 @@
               <option value="{{ game }}"></option>
             {% endfor %}
           </datalist>
-          <span class="field-hint">Sugestões dos jogos já cadastrados aparecem ao digitar.</span>
+          <span id="game-name-hint" class="field-hint">Sugestões dos jogos já cadastrados aparecem ao digitar.</span>
         {% endif %}
       </div>
 
@@ -64,12 +65,12 @@
       </div>
     </div>
 
-    <div class="field">
-      <label class="group-label">Plataforma / Loja <span class="req">*</span></label>
+    <fieldset class="field platform-fieldset">
+      <legend class="group-label">Plataforma / Loja <span class="req">*</span></legend>
       <div class="platform-groups">
         <div class="platform-group">
-          <span class="platform-group-name">PC</span>
-          <div class="platform-pills" role="radiogroup" aria-label="Plataformas de PC">
+          <p class="platform-group-name">PC</p>
+          <div class="platform-pills">
             {% for opt in pc_platforms %}
               <label class="platform-pill">
                 <input type="radio" name="platform" value="{{ opt }}"{% if platform == *opt %} checked{% endif %} required>
@@ -79,8 +80,8 @@
           </div>
         </div>
         <div class="platform-group">
-          <span class="platform-group-name">Consoles e Emuladores</span>
-          <div class="platform-pills" role="radiogroup" aria-label="Consoles e emuladores">
+          <p class="platform-group-name">Consoles e Emuladores</p>
+          <div class="platform-pills">
             {% for opt in console_platforms %}
               <label class="platform-pill">
                 <input type="radio" name="platform" value="{{ opt }}"{% if platform == *opt %} checked{% endif %} required>
@@ -90,12 +91,12 @@
           </div>
         </div>
       </div>
-    </div>
+    </fieldset>
 
     <div class="field">
       <div class="field-label-row">
         <label for="tags-input">Tags</label>
-        <span class="field-hint">Até 10 tags · clique nos atalhos ou digite e pressione Enter</span>
+        <span id="tags-hint" class="field-hint">Até 10 tags · clique nos atalhos ou digite e pressione Enter</span>
       </div>
 
       <div class="tag-editor" id="tag-editor">
@@ -104,16 +105,17 @@
           id="tags-input"
           name="tags"
           type="text"
-          maxlength="320"
+          maxlength="340"
           value="{{ tags_csv }}"
           placeholder="Ex.: 100%, ng+, vanilla…"
           autocomplete="off"
+          aria-describedby="tags-hint"
         >
       </div>
 
       <div class="preset-row" aria-label="Tags sugeridas">
         {% for t in suggested_tags %}
-          <button type="button" class="preset-chip tag-preset-btn" data-tag-preset="{{ t }}">#{{ t }}</button>
+          <button type="button" class="preset-chip tag-preset-btn" data-tag-preset="{{ t }}" aria-pressed="false">#{{ t }}</button>
         {% endfor %}
       </div>
     </div>
@@ -139,31 +141,29 @@
         required
         maxlength="20000"
         placeholder="Descreva o progresso do save, versão do jogo, DLCs e onde colar os arquivos…"
+        aria-describedby="description-hint"
       >{{ description }}</textarea>
-      <span class="field-hint">Markdown aceita títulos, listas, tabelas e blocos de código (HTML inseguro é sanitizado). Texto simples preserva quebras de linha exatamente como digitadas.</span>
+      <span id="description-hint" class="field-hint">Markdown aceita títulos, listas, tabelas e blocos de código (HTML inseguro é sanitizado). Texto simples preserva quebras de linha exatamente como digitadas.</span>
     </div>
 
     <div class="field">
-      <label for="save-file">
+      <span class="field-label">
         Arquivo do save {% if !is_edit %}<span class="req">*</span>{% endif %}
-      </label>
+      </span>
       {% if let Some(existing_name) = existing_filename %}
-        <p class="field-hint">Arquivo atual: <code>{{ existing_name }}</code> — envie outro apenas se quiser substituir.</p>
+        <p id="save-file-current-hint" class="field-hint">Arquivo atual: <code>{{ existing_name }}</code> — envie outro apenas se quiser substituir.</p>
       {% endif %}
       <label class="dropzone" for="save-file" data-dropzone="save-file">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="17 8 12 3 7 8"></polyline>
-          <line x1="12" y1="3" x2="12" y2="15"></line>
-        </svg>
+        <svg class="icon dropzone-icon" width="24" height="24" aria-hidden="true"><use href="/static/icons.svg#upload"></use></svg>
         <span class="dropzone-title">Arraste o arquivo do save aqui ou clique para selecionar</span>
-        <span id="save-file-info" class="dropzone-hint">.zip, .7z, .rar, .tar.gz, .sav, .sl2, .srm e similares (máx. {{ max_save_mb }} MB)</span>
+        <span id="save-file-info" class="dropzone-hint" data-default-hint=".zip, .7z, .rar, .tar.gz, .sav, .sl2, .srm e similares (máx. {{ max_save_mb }} MB)">.zip, .7z, .rar, .tar.gz, .sav, .sl2, .srm e similares (máx. {{ max_save_mb }} MB)</span>
         <input
           id="save-file"
           class="dropzone-input"
           name="save_file"
           type="file"
           {% if !is_edit %}required{% endif %}
+          aria-describedby="save-file-info{% if existing_filename.is_some() %} save-file-current-hint{% endif %}"
           accept=".zip,.7z,.rar,.tar,.gz,.tgz,.xz,.zst,.bz2,.sav,.save,.bin,.dat,.sl2,.bak,.gci,.psv,.mcr,.mcd,.srm,.ess,.fos,.sv,.bks,.savegame,.dsv,.xml,.json,.psu,.cbs,.max,.sps,.xps,.sfo,.pfd,.vmp,.raw"
         >
       </label>
@@ -176,7 +176,7 @@
           {% for img in existing_images %}
             <div class="existing-image-item">
               <div class="existing-image-media">
-                <img src="{{ img.url }}" alt="Screenshot existente {{ loop.index }}" loading="lazy">
+                <img src="{{ img.url }}" alt="Screenshot existente {{ loop.index }}" width="240" height="135" loading="lazy" decoding="async">
                 {% if img.is_cover %}
                   <span class="thumb-cover-pill">Capa atual</span>
                 {% endif %}
@@ -198,22 +198,19 @@
     {% endif %}
 
     <div class="field">
-      <label for="images">
+      <span class="field-label">
         {% if is_edit %}Adicionar novas imagens{% else %}Capa e screenshots do jogo{% endif %}
-      </label>
+      </span>
       <label class="dropzone" for="images" data-dropzone="images">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-          <circle cx="8.5" cy="8.5" r="1.5"></circle>
-          <polyline points="21 15 16 10 5 21"></polyline>
-        </svg>
+        <svg class="icon dropzone-icon" width="24" height="24" aria-hidden="true"><use href="/static/icons.svg#image"></use></svg>
         <span class="dropzone-title">Arraste imagens aqui ou clique para enviar</span>
-        <span id="images-info" class="dropzone-hint">Até {{ max_images_per_save }} imagens (.png, .jpg ou .webp, máx. {{ max_image_mb }} MB cada). Se não enviar nenhuma, uma capa automática é gerada.</span>
+        <span id="images-info" class="dropzone-hint" data-default-hint="Até {{ max_images_per_save }} imagens (.png, .jpg ou .webp, máx. {{ max_image_mb }} MB cada).{% if !is_edit %} Se não enviar nenhuma, uma capa automática é gerada.{% endif %}">Até {{ max_images_per_save }} imagens (.png, .jpg ou .webp, máx. {{ max_image_mb }} MB cada).{% if !is_edit %} Se não enviar nenhuma, uma capa automática é gerada.{% endif %}</span>
         <input
           id="images"
           class="dropzone-input"
           name="images"
           type="file"
+          aria-describedby="images-info"
           accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
           multiple
         >
@@ -222,6 +219,14 @@
         <input type="hidden" id="cover-index-input" name="cover_index" value="0">
       {% endif %}
       <div id="images-preview" class="images-preview" aria-live="polite"></div>
+    </div>
+
+    <div class="upload-progress-wrap" id="upload-progress-wrap" hidden aria-live="polite">
+      <div class="upload-progress-header">
+        <span id="upload-progress-label" class="upload-progress-label">Enviando arquivos…</span>
+        <span id="upload-progress-stats" class="upload-progress-stats tabular">0%</span>
+      </div>
+      <progress id="upload-progress-bar" class="upload-progress-bar" max="100" value="0">0%</progress>
     </div>
 
     <div class="form-actions">

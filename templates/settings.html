@@ -20,32 +20,33 @@
   {% endif %}
 
   <div class="settings-grid">
-    <section class="panel settings-card">
-      <h2>Avatar</h2>
+    <section class="panel settings-card" aria-labelledby="settings-avatar-heading">
+      <h2 id="settings-avatar-heading">Avatar</h2>
       <div class="avatar-settings-row">
         {% if let Some(av) = avatar_url %}
-          <img class="avatar-lg" src="{{ av }}" alt="Seu avatar atual">
+          <img class="avatar-lg" src="{{ av }}" alt="Seu avatar atual" width="80" height="80" decoding="async">
         {% else %}
-          <div class="avatar-lg avatar-fallback" aria-hidden="true">{{ username }}</div>
+          <div class="avatar-lg avatar-fallback" aria-hidden="true">{{ user_initials }}</div>
         {% endif %}
 
         <div class="avatar-controls">
           <form method="post" action="/settings/avatar" enctype="multipart/form-data" class="avatar-upload-form">
-            <input type="file" name="avatar" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" required>
+            <label for="avatar-file" class="sr-only">Escolher imagem de avatar</label>
+            <input id="avatar-file" type="file" name="avatar" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" required aria-describedby="avatar-file-hint">
             <button type="submit" class="btn btn-primary btn-sm">Enviar avatar</button>
           </form>
           {% if avatar_url.is_some() %}
-            <form method="post" action="/settings/avatar/delete">
+            <form method="post" action="/settings/avatar/delete" data-confirm="Remover seu avatar atual?">
               <button type="submit" class="btn btn-danger btn-xs">Remover avatar</button>
             </form>
           {% endif %}
-          <p class="field-hint">PNG, JPEG ou WebP (validado por conteúdo real, máx. 5 MB).</p>
+          <p id="avatar-file-hint" class="field-hint">PNG, JPEG ou WebP (validado por conteúdo real, máx. 5 MB).</p>
         </div>
       </div>
     </section>
 
-    <section class="panel settings-card">
-      <h2>Perfil e privacidade</h2>
+    <section class="panel settings-card" aria-labelledby="settings-profile-heading">
+      <h2 id="settings-profile-heading">Perfil e privacidade</h2>
       <form method="post" action="/settings/profile" class="auth-form">
         <div class="field">
           <label for="email">E-mail</label>
@@ -53,7 +54,10 @@
         </div>
 
         <div class="field">
-          <label for="bio">Biografia</label>
+          <div class="field-label-row">
+            <label for="bio">Biografia</label>
+            <span class="char-counter tabular" id="bio-counter">0/1000</span>
+          </div>
           <textarea id="bio" name="bio" rows="4" maxlength="1000" placeholder="Conte quais jogos você curte, emuladores que usa, etc.">{{ bio }}</textarea>
         </div>
 
@@ -80,29 +84,45 @@
       </form>
     </section>
 
-    <section class="panel settings-card">
-      <h2>Alterar senha</h2>
+    <section class="panel settings-card" aria-labelledby="settings-password-heading">
+      <h2 id="settings-password-heading">Alterar senha</h2>
       <form method="post" action="/settings/password" class="auth-form">
         <div class="field">
           <label for="current_password">Senha atual</label>
-          <input id="current_password" name="current_password" type="password" required maxlength="128" autocomplete="current-password">
+          <div class="password-wrap">
+            <input id="current_password" name="current_password" type="password" required maxlength="128" autocomplete="current-password">
+            <button type="button" class="password-toggle-btn" data-password-toggle="current_password" aria-pressed="false" aria-label="Mostrar senha atual">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+            </button>
+          </div>
         </div>
         <div class="form-grid-2">
           <div class="field">
             <label for="new_password">Nova senha (mín. 8 caracteres)</label>
-            <input id="new_password" name="new_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+            <div class="password-wrap">
+              <input id="new_password" name="new_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" aria-describedby="new-password-hint">
+              <button type="button" class="password-toggle-btn" data-password-toggle="new_password" aria-pressed="false" aria-label="Mostrar nova senha">
+                <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+              </button>
+            </div>
+            <span id="new-password-hint" class="field-hint">Mínimo de 8 caracteres.</span>
           </div>
           <div class="field">
             <label for="new_password_confirm">Confirmar nova senha</label>
-            <input id="new_password_confirm" name="new_password_confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+            <div class="password-wrap">
+              <input id="new_password_confirm" name="new_password_confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+              <button type="button" class="password-toggle-btn" data-password-toggle="new_password_confirm" aria-pressed="false" aria-label="Mostrar confirmação de senha">
+                <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+              </button>
+            </div>
           </div>
         </div>
         <button type="submit" class="btn btn-secondary btn-sm">Atualizar senha</button>
       </form>
     </section>
 
-    <section class="panel settings-card">
-      <h2>Segurança e recuperação</h2>
+    <section class="panel settings-card" aria-labelledby="settings-security-heading">
+      <h2 id="settings-security-heading">Segurança e recuperação</h2>
       <div class="security-row">
         <div>
           <strong>Códigos de recuperação</strong>
@@ -117,8 +137,8 @@
           <strong>Sessões ativas</strong>
           <p class="field-hint">{{ active_sessions }} sessão(ões) conectada(s) nesta conta.</p>
         </div>
-        <form method="post" action="/settings/sessions/revoke-others">
-          <button type="submit" class="btn btn-danger btn-sm">Encerrar outras sessões</button>
+        <form method="post" action="/settings/sessions/revoke-others" data-confirm="Encerrar todas as outras sessões conectadas nesta conta?">
+          <button type="submit" class="btn btn-danger btn-sm"{% if active_sessions <= 1 %} disabled aria-disabled="true"{% endif %}>Encerrar outras sessões</button>
         </form>
       </div>
     </section>

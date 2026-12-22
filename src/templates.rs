@@ -343,7 +343,6 @@ pub struct CatalogGridData {
     pub total_pages: i64,
     pub query: String,
     pub platform: String,
-    pub active_tags: Vec<String>,
     pub sort: String,
     pub view_mode: String,
     pub grid_view_url: String,
@@ -353,6 +352,9 @@ pub struct CatalogGridData {
     pub page_links: Vec<PageLink>,
     pub clear_url: String,
     pub has_filters: bool,
+    pub active_filter_count: usize,
+    pub remove_tag_links: Vec<TagHref>,
+    pub tag_csv: String,
 }
 
 #[derive(Template)]
@@ -499,6 +501,7 @@ pub struct SettingsTemplate<'a> {
     pub status_banner: Option<&'a str>,
     pub error_message: Option<String>,
     pub username: &'a str,
+    pub user_initials: String,
     pub email: &'a str,
     pub bio: &'a str,
     pub avatar_url: Option<String>,
@@ -526,6 +529,7 @@ pub struct PublicProfileTemplate<'a> {
     pub is_banned: bool,
     pub is_owner: bool,
     pub is_private_hidden: bool,
+    pub is_private_owner_notice: bool,
     pub bio: String,
     pub visible_email: Option<String>,
     pub visible_join_date: Option<String>,
@@ -553,6 +557,7 @@ pub struct AdminTemplate<'a> {
     pub site_description: String,
     pub site_allow_registration: bool,
     pub site_allow_comments: bool,
+    pub actor_id: Uuid,
     pub actor_is_master: bool,
     pub users: Vec<AdminUserView>,
     pub audit_logs: Vec<AdminAuditView>,

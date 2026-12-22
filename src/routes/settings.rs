@@ -84,6 +84,7 @@ pub async fn settings_page(
         status_banner,
         error_message: None,
         username: &user.username,
+        user_initials: crate::templates::game_initials(&user.username),
         email: &user.email,
         bio: &user.bio,
         avatar_url: avatar_url_from_opt(user.avatar_path.clone()),

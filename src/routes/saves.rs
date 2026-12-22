@@ -84,8 +84,11 @@ pub async fn new_save_page(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,
 ) -> Result<Response, AppError> {
-    let (game_suggestions, suggested_tags) = load_form_suggestions(&state).await?;
-    let nav = NavState::from_user(Some(&user), state.config.allow_registration, "/saves/new");
+    let (site, (game_suggestions, suggested_tags)) = tokio::try_join!(
+        settings::get_settings(&state.pool),
+        load_form_suggestions(&state),
+    )?;
+    let nav = NavState::from_user(Some(&user), site.allow_registration, "/saves/new");
     let html = SaveFormTemplate {
         title: "Publicar save — SaveHub",
         current_user_name: nav.current_user_name,
@@ -143,7 +146,11 @@ async fn render_save_form_error(
             )
         });
     let current_path = cancel_url.clone();
-    let nav = NavState::from_user(Some(user), state.config.allow_registration, &current_path);
+    let allow_registration = settings::get_settings(&state.pool)
+        .await
+        .map(|s| s.allow_registration)
+        .unwrap_or(state.config.allow_registration);
+    let nav = NavState::from_user(Some(user), allow_registration, &current_path);
     let html = SaveFormTemplate {
         title: if is_edit {
             "Editar save — SaveHub"
@@ -394,14 +401,15 @@ pub async fn edit_save_page(
         ));
     }
 
-    let (images, (game_suggestions, suggested_tags)) = tokio::try_join!(
+    let (site, images, (game_suggestions, suggested_tags)) = tokio::try_join!(
+        settings::get_settings(&state.pool),
         saves::list_save_images(&state.pool, id),
         load_form_suggestions(&state),
     )?;
     let action_url = format!("/saves/{id}/edit");
     let cancel_url = format!("/saves/{id}");
     let current_path = action_url.clone();
-    let nav = NavState::from_user(Some(&user), state.config.allow_registration, &current_path);
+    let nav = NavState::from_user(Some(&user), site.allow_registration, &current_path);
     let html = SaveFormTemplate {
         title: "Editar save — SaveHub",
         current_user_name: nav.current_user_name,

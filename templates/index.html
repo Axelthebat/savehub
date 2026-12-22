@@ -5,15 +5,11 @@
   <div class="catalog-heading-group">
     <h1 id="catalog-heading">Biblioteca de Saves</h1>
     <p class="catalog-subtitle">
-      {{ total_saves_all }} saves arquivados · {{ total_downloads_all }} downloads realizados
+      <span class="tabular">{{ total_saves_all }}</span> saves arquivados · <span class="tabular">{{ total_downloads_all }}</span> downloads realizados
     </p>
   </div>
   <a class="btn btn-primary" href="/saves/new">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-      <polyline points="17 8 12 3 7 8"></polyline>
-      <line x1="12" y1="3" x2="12" y2="15"></line>
-    </svg>
+    <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#upload"></use></svg>
     Publicar save
   </a>
 </section>
@@ -21,7 +17,13 @@
 <div class="catalog-shell">
   <aside class="catalog-sidebar" aria-label="Filtros do catálogo">
     <details class="facet-drawer" open>
-      <summary class="facet-drawer-summary">Filtros</summary>
+      <summary class="facet-drawer-summary">
+        <span class="facet-drawer-summary-label">
+          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#sliders"></use></svg>
+          <span>Filtros{% if grid.active_filter_count > 0 %} <span class="tabular">({{ grid.active_filter_count }})</span>{% endif %}</span>
+        </span>
+        <svg class="icon summary-chevron" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#chevron-down"></use></svg>
+      </summary>
 
       <div class="facet-section">
         <h2 class="facet-title">Plataforma</h2>
@@ -31,9 +33,9 @@
           <ul class="facet-list">
             {% for p in platforms %}
               <li>
-                <a class="facet-item{% if p.active %} active{% endif %}" href="{{ p.url }}">
+                <a class="facet-item{% if p.active %} active{% endif %}" href="{{ p.url }}"{% if p.active %} aria-current="true"{% endif %}>
                   <span class="facet-name">{{ p.value }}</span>
-                  <span class="facet-count">{{ p.count }}</span>
+                  <span class="facet-count tabular">{{ p.count }}</span>
                 </a>
               </li>
             {% endfor %}
@@ -48,9 +50,9 @@
         {% else %}
           <div class="facet-chips">
             {% for t in popular_tags %}
-              <a class="tag-chip{% if t.active %} active{% endif %}" href="{{ t.toggle_url }}">
+              <a class="tag-chip{% if t.active %} active{% endif %}" href="{{ t.toggle_url }}"{% if t.active %} aria-current="true"{% endif %}>
                 <span>#{{ t.value }}</span>
-                <span class="facet-count">{{ t.count }}</span>
+                <span class="facet-count tabular">{{ t.count }}</span>
               </a>
             {% endfor %}
           </div>
@@ -69,14 +71,13 @@
       hx-target="#save-grid-container"
       hx-swap="outerHTML"
       hx-push-url="true"
+      hx-sync="this:replace"
+      hx-indicator="#htmx-top-progress"
       hx-trigger="submit, change from:select, input changed delay:350ms from:#search-q, search from:#search-q"
     >
       <div class="search-field">
         <label for="search-q" class="sr-only">Buscar por jogo, título ou descrição</label>
-        <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
+        <svg class="icon search-icon" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#search"></use></svg>
         <input
           id="search-q"
           type="search"
@@ -111,10 +112,8 @@
         <button type="submit" class="btn btn-secondary">Filtrar</button>
       </div>
 
-      <input type="hidden" name="view" value="{{ grid.view_mode }}">
-      {% if !grid.active_tags.is_empty() %}
-        <input type="hidden" name="tag" value="{{ grid.active_tags.join(",") }}">
-      {% endif %}
+      <input id="catalog-view-hidden" type="hidden" name="view" value="{{ grid.view_mode }}">
+      <input id="catalog-tag-hidden" type="hidden" name="tag" value="{{ grid.tag_csv }}"{% if grid.tag_csv.is_empty() %} disabled{% endif %}>
     </form>
 
     {% include "partials/save_grid.html" %}

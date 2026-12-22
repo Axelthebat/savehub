@@ -11,8 +11,8 @@
     <div class="alert alert-success" role="status">{{ banner }}</div>
   {% endif %}
 
-  <section class="panel admin-section">
-    <h2>Configurações da instância</h2>
+  <section class="panel admin-section" aria-labelledby="admin-settings-heading">
+    <h2 id="admin-settings-heading">Configurações da instância</h2>
     <form method="post" action="/admin/settings" class="auth-form">
       <div class="form-grid-2">
         <div class="field">
@@ -40,18 +40,19 @@
     </form>
   </section>
 
-  <section class="panel admin-section">
-    <h2>Usuários ({{ users.len() }})</h2>
-    <div class="table-scroll">
+  <section class="panel admin-section" aria-labelledby="admin-users-heading">
+    <h2 id="admin-users-heading">Usuários ({{ users.len() }})</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de usuários cadastrados">
       <table class="data-table">
+        <caption class="sr-only">Lista de usuários cadastrados e ações administrativas</caption>
         <thead>
           <tr>
-            <th>Usuário</th>
-            <th>E-mail</th>
-            <th>Papel</th>
-            <th>Saves</th>
-            <th>Desde</th>
-            <th>Ações</th>
+            <th scope="col">Usuário</th>
+            <th scope="col">E-mail</th>
+            <th scope="col">Papel</th>
+            <th scope="col">Saves</th>
+            <th scope="col">Desde</th>
+            <th scope="col">Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -74,24 +75,28 @@
                 <div class="table-actions">
                   {% if !u.is_master %}
                     {% if actor_is_master %}
-                      <form method="post" action="/admin/users/{{ u.id }}/role" class="inline-form">
-                        {% if u.role == "admin" %}
+                      {% if u.role == "admin" %}
+                        <form method="post" action="/admin/users/{{ u.id }}/role" class="inline-form" data-confirm="Remover privilégios de admin de {{ u.username }}?">
                           <input type="hidden" name="role" value="user">
-                          <button type="submit" class="btn btn-secondary btn-xs">Remover admin</button>
-                        {% else %}
+                          <button type="submit" class="btn btn-secondary btn-xs" aria-label="Remover admin de {{ u.username }}">Remover admin</button>
+                        </form>
+                      {% else %}
+                        <form method="post" action="/admin/users/{{ u.id }}/role" class="inline-form" data-confirm="Conceder privilégios de admin para {{ u.username }}?">
                           <input type="hidden" name="role" value="admin">
-                          <button type="submit" class="btn btn-secondary btn-xs">Tornar admin</button>
-                        {% endif %}
+                          <button type="submit" class="btn btn-secondary btn-xs" aria-label="Tornar {{ u.username }} admin">Tornar admin</button>
+                        </form>
+                      {% endif %}
+                    {% endif %}
+                    {% if u.id != actor_id %}
+                      <form method="post" action="/admin/users/{{ u.id }}/ban" class="inline-form" data-confirm="{% if u.is_banned %}Desbanir a conta {{ u.username }}?{% else %}Banir a conta {{ u.username }} e encerrar suas sessões?{% endif %}">
+                        <button type="submit" class="btn {% if u.is_banned %}btn-secondary{% else %}btn-danger{% endif %} btn-xs" aria-label="{% if u.is_banned %}Desbanir {{ u.username }}{% else %}Banir {{ u.username }}{% endif %}">
+                          {% if u.is_banned %}Desbanir{% else %}Banir{% endif %}
+                        </button>
                       </form>
                     {% endif %}
-                    <form method="post" action="/admin/users/{{ u.id }}/ban" class="inline-form">
-                      <button type="submit" class="btn {% if u.is_banned %}btn-secondary{% else %}btn-danger{% endif %} btn-xs">
-                        {% if u.is_banned %}Desbanir{% else %}Banir{% endif %}
-                      </button>
-                    </form>
                   {% endif %}
                   <form method="post" action="/admin/users/{{ u.id }}/recovery-codes" class="inline-form" data-confirm="Gerar novos códigos de recuperação para {{ u.username }}?">
-                    <button type="submit" class="btn btn-secondary btn-xs">Reset códigos</button>
+                    <button type="submit" class="btn btn-secondary btn-xs" aria-label="Resetar códigos de recuperação de {{ u.username }}">Reset códigos</button>
                   </form>
                 </div>
               </td>
@@ -102,20 +107,22 @@
     </div>
   </section>
 
-  <section class="panel admin-section">
-    <h2>Auditoria recente</h2>
+  <section class="panel admin-section" aria-labelledby="admin-audit-heading">
+    <h2 id="admin-audit-heading">Auditoria recente</h2>
     {% if audit_logs.is_empty() %}
       <p class="field-hint">Nenhum evento registrado ainda.</p>
     {% else %}
-      <div class="table-scroll">
+      <p class="field-hint">Mostrando os 30 eventos mais recentes.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de auditoria recente">
         <table class="data-table">
+          <caption class="sr-only">Registro dos 30 eventos administrativos mais recentes</caption>
           <thead>
             <tr>
-              <th>Data</th>
-              <th>Ator</th>
-              <th>Ação</th>
-              <th>Alvo</th>
-              <th>Detalhes</th>
+              <th scope="col">Data</th>
+              <th scope="col">Ator</th>
+              <th scope="col">Ação</th>
+              <th scope="col">Alvo</th>
+              <th scope="col">Detalhes</th>
             </tr>
           </thead>
           <tbody>

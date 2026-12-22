@@ -1,5 +1,5 @@
 use ammonia::Builder;
-use pulldown_cmark::{Options, Parser, html};
+use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd, html};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DescriptionFormat {
@@ -27,13 +27,33 @@ impl DescriptionFormat {
     }
 }
 
+fn shift_heading_level(level: HeadingLevel) -> HeadingLevel {
+    match level {
+        HeadingLevel::H1 => HeadingLevel::H3,
+        HeadingLevel::H2 => HeadingLevel::H4,
+        HeadingLevel::H3 => HeadingLevel::H5,
+        HeadingLevel::H4 | HeadingLevel::H5 | HeadingLevel::H6 => HeadingLevel::H6,
+    }
+}
+
 pub fn render_sanitized_markdown(input: &str) -> String {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_STRIKETHROUGH);
     options.insert(Options::ENABLE_TASKLISTS);
 
-    let parser = Parser::new_ext(input, options);
+    let parser = Parser::new_ext(input, options).map(|mut event| {
+        match &mut event {
+            Event::Start(Tag::Heading { level, .. }) => {
+                *level = shift_heading_level(*level);
+            }
+            Event::End(TagEnd::Heading(level)) => {
+                *level = shift_heading_level(*level);
+            }
+            _ => {}
+        }
+        event
+    });
     let mut raw_html = String::with_capacity(input.len() * 3 / 2);
     html::push_html(&mut raw_html, parser);
 
@@ -53,7 +73,7 @@ mod tests {
     fn sanitizes_xss_and_remote_images() {
         let input = "# Titulo\n\n<script>alert(1)</script>\n\n[ok](https://example.com) [bad](javascript:alert(1))\n\n![x](https://evil.test/track.png)";
         let rendered = render_sanitized_markdown(input);
-        assert!(rendered.contains("<h1>Titulo</h1>"));
+        assert!(rendered.contains("<h3>Titulo</h3>"));
         assert!(!rendered.contains("<script"));
         assert!(!rendered.contains("javascript:"));
         assert!(!rendered.contains("<img"));

@@ -4,61 +4,74 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101318">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}'>
   <title>{{ title }}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="preload" href="/static/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   {% block head_meta %}{% endblock %}
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/htmx.min.js" defer></script>
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=4">
+  <script src="/static/htmx.min.js?v=4" defer></script>
+  <script src="/static/app.js?v=4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
+  <div id="htmx-top-progress" class="htmx-progress" aria-hidden="true"></div>
+  <div id="toast-region" class="toast-region" role="region" aria-label="Notificações" aria-live="polite" aria-atomic="false"></div>
 
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="/">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-            <polyline points="17 21 17 13 7 13 7 21"></polyline>
-            <polyline points="7 3 7 8 15 8"></polyline>
-          </svg>
+          <svg class="icon" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#save"></use></svg>
         </span>
         <span class="brand-name">SaveHub</span>
       </a>
 
-      <nav class="main-nav" aria-label="Navegação principal">
+      <button type="button" class="mobile-menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Abrir menu">
+        <svg class="icon icon-menu" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#menu"></use></svg>
+        <svg class="icon icon-close" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#x"></use></svg>
+      </button>
+
+      <nav id="main-nav" class="main-nav" aria-label="Navegação principal">
         <a class="nav-link{% if current_path == "/" %} active{% endif %}" href="/" {% if current_path == "/" %}aria-current="page"{% endif %}>Catálogo</a>
 
         {% if let Some(user_name) = current_user_name %}
-          <a class="btn btn-primary btn-sm" href="/saves/new">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
+          <a class="btn btn-primary btn-sm nav-cta" href="/saves/new">
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#plus"></use></svg>
             Publicar
           </a>
-          <a class="nav-link nav-user{% if current_path == "/profile" %} active{% endif %}" href="/u/{{ user_name }}" {% if current_path == "/profile" %}aria-current="page"{% endif %}>
-            <span>{{ user_name }}</span>
-            {% if current_user_is_admin %}<span class="badge badge-admin">admin</span>{% endif %}
-          </a>
-          <a class="nav-link{% if current_path == "/settings" %} active{% endif %}" href="/settings" {% if current_path == "/settings" %}aria-current="page"{% endif %}>Configurações</a>
-          {% if current_user_is_admin %}
-            <a class="nav-link{% if current_path == "/admin" %} active{% endif %}" href="/admin" {% if current_path == "/admin" %}aria-current="page"{% endif %}>Admin</a>
-          {% endif %}
-          <form method="post" action="/logout" class="inline-form">
-            <button type="submit" class="nav-link nav-btn">Sair</button>
-          </form>
+
+          <details class="nav-dropdown">
+            <summary class="nav-link nav-user nav-dropdown-trigger{% if current_path == "/settings" || current_path == "/admin" || current_path.starts_with("/u/") %} active{% endif %}">
+              <span class="nav-user-name">{{ user_name }}</span>
+              {% if current_user_is_admin %}<span class="badge badge-admin">admin</span>{% endif %}
+              <svg class="icon summary-chevron" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#chevron-down"></use></svg>
+            </summary>
+            <div class="nav-dropdown-menu">
+              <a class="nav-dropdown-item" href="/u/{{ user_name }}">Meu perfil</a>
+              <a class="nav-dropdown-item{% if current_path == "/settings" %} active{% endif %}" href="/settings" {% if current_path == "/settings" %}aria-current="page"{% endif %}>Configurações</a>
+              {% if current_user_is_admin %}
+                <a class="nav-dropdown-item{% if current_path == "/admin" %} active{% endif %}" href="/admin" {% if current_path == "/admin" %}aria-current="page"{% endif %}>Admin</a>
+              {% endif %}
+              <div class="nav-dropdown-divider" role="separator"></div>
+              <form method="post" action="/logout" class="nav-dropdown-form">
+                <button type="submit" class="nav-dropdown-item nav-dropdown-btn">Sair</button>
+              </form>
+            </div>
+          </details>
         {% else %}
           <a class="nav-link{% if current_path == "/login" %} active{% endif %}" href="/login" {% if current_path == "/login" %}aria-current="page"{% endif %}>Entrar</a>
           {% if allow_registration %}
-            <a class="btn btn-primary btn-sm" href="/register">Criar conta</a>
+            <a class="btn btn-primary btn-sm nav-cta" href="/register">Criar conta</a>
           {% endif %}
         {% endif %}
       </nav>
     </div>
   </header>
 
-  <main id="main-content" class="container page-main">
+  <main id="main-content" class="container page-main" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
 

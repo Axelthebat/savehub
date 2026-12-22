@@ -17,8 +17,8 @@
       </div>
       <div class="field">
         <label for="username">Nome de usuário</label>
-        <input id="username" name="username" type="text" required minlength="3" maxlength="32" autocomplete="username" value="{{ username }}" placeholder="ex.: axel_br">
-        <span class="field-hint">3 a 32 caracteres: letras, números, “-” e “_”.</span>
+        <input id="username" name="username" type="text" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" autocomplete="username" value="{{ username }}" placeholder="ex.: player_one" aria-describedby="username-hint">
+        <span id="username-hint" class="field-hint">3 a 32 caracteres: letras, números, “-” e “_”.</span>
       </div>
 
       <div class="field">
@@ -28,13 +28,23 @@
 
       <div class="field">
         <label for="password">Senha</label>
-        <input id="password" name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
-        <span class="field-hint">Mínimo de 8 caracteres.</span>
+        <div class="password-wrap">
+          <input id="password" name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" aria-describedby="password-hint">
+          <button type="button" class="password-toggle-btn" data-password-toggle="password" aria-pressed="false" aria-label="Mostrar senha">
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+          </button>
+        </div>
+        <span id="password-hint" class="field-hint">Mínimo de 8 caracteres.</span>
       </div>
 
       <div class="field">
         <label for="password_confirm">Confirmar senha</label>
-        <input id="password_confirm" name="password_confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+        <div class="password-wrap">
+          <input id="password_confirm" name="password_confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+          <button type="button" class="password-toggle-btn" data-password-toggle="password_confirm" aria-pressed="false" aria-label="Mostrar confirmação de senha">
+            <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg>
+          </button>
+        </div>
       </div>
 
       <button type="submit" class="btn btn-primary btn-block">Criar conta</button>

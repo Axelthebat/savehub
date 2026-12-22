@@ -1,7 +1,7 @@
-<div id="save-grid-container" aria-live="polite">
+<div id="save-grid-container" data-view="{{ grid.view_mode }}" data-tags="{{ grid.tag_csv }}">
   <div class="results-bar">
     <div class="results-left">
-      <p class="results-count">
+      <p class="results-count" aria-live="polite">
         {% if grid.total_count == 1 %}
           <strong>1</strong> save
         {% else %}
@@ -15,10 +15,13 @@
         {% endif %}
       </p>
 
-      {% if !grid.active_tags.is_empty() %}
+      {% if !grid.remove_tag_links.is_empty() %}
         <div class="active-tags-inline">
-          {% for t in grid.active_tags %}
-            <span class="tag-chip active">#{{ t }}</span>
+          {% for tag in grid.remove_tag_links %}
+            <a class="tag-chip active active-tag-remove" href="{{ tag.url }}" aria-label="Remover filtro de tag {{ tag.label }}">
+              <span>#{{ tag.label }}</span>
+              <svg class="icon" width="12" height="12" aria-hidden="true"><use href="/static/icons.svg#x"></use></svg>
+            </a>
           {% endfor %}
         </div>
       {% endif %}
@@ -36,15 +39,11 @@
         hx-target="#save-grid-container"
         hx-swap="outerHTML"
         hx-push-url="true"
+        hx-indicator="#htmx-top-progress"
         aria-label="Visualizar em grade"
         {% if grid.view_mode != "list" %}aria-current="true"{% endif %}
       >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="7" height="7"></rect>
-          <rect x="14" y="3" width="7" height="7"></rect>
-          <rect x="14" y="14" width="7" height="7"></rect>
-          <rect x="3" y="14" width="7" height="7"></rect>
-        </svg>
+        <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#layout-grid"></use></svg>
       </a>
       <a
         class="view-btn{% if grid.view_mode == "list" %} active{% endif %}"
@@ -53,28 +52,18 @@
         hx-target="#save-grid-container"
         hx-swap="outerHTML"
         hx-push-url="true"
+        hx-indicator="#htmx-top-progress"
         aria-label="Visualizar em lista"
         {% if grid.view_mode == "list" %}aria-current="true"{% endif %}
       >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="8" y1="6" x2="21" y2="6"></line>
-          <line x1="8" y1="12" x2="21" y2="12"></line>
-          <line x1="8" y1="18" x2="21" y2="18"></line>
-          <line x1="3" y1="6" x2="3.01" y2="6"></line>
-          <line x1="3" y1="12" x2="3.01" y2="12"></line>
-          <line x1="3" y1="18" x2="3.01" y2="18"></line>
-        </svg>
+        <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#list"></use></svg>
       </a>
     </div>
   </div>
 
   {% if grid.saves.is_empty() %}
     <div class="empty-state">
-      <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-        <line x1="12" y1="22.08" x2="12" y2="12"></line>
-      </svg>
+      <svg class="icon empty-state-icon" width="36" height="36" aria-hidden="true"><use href="/static/icons.svg#box"></use></svg>
       <h2>Nenhum save encontrado</h2>
       <p>
         {% if grid.has_filters %}
@@ -96,7 +85,7 @@
         <article class="save-row">
           <a class="row-cover-link" href="/saves/{{ save.id }}" tabindex="-1" aria-hidden="true">
             {% if let Some(cover) = save.cover_url %}
-              <img class="row-cover" src="{{ cover }}" alt="" loading="lazy" decoding="async">
+              <img class="row-cover" src="{{ cover }}" alt="" width="128" height="72" decoding="async"{% if loop.index <= 3 %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>
             {% else %}
               <div class="row-cover auto-cover auto-cover-theme-{{ save.cover_theme }} auto-cover-sm">
                 <span class="auto-cover-initials">{{ save.game_initials }}</span>
@@ -111,7 +100,9 @@
             </div>
             <h2 class="row-title"><a href="/saves/{{ save.id }}">{{ save.title }}</a></h2>
             <div class="row-meta">
-              <span>{{ save.author_username }}</span>
+              <a class="meta-author" href="/u/{{ save.author_username }}">{{ save.author_username }}</a>
+              <span aria-hidden="true">·</span>
+              <time class="meta-date tabular">{{ save.created_at_human }}</time>
               <span aria-hidden="true">·</span>
               <span class="tabular">{{ save.file_size_human }}</span>
               <span aria-hidden="true">·</span>
@@ -129,11 +120,7 @@
 
           <div class="row-actions">
             <a class="btn btn-download btn-sm" href="/saves/{{ save.id }}/download" aria-label="Baixar {{ save.title }}">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#download"></use></svg>
               Baixar
             </a>
           </div>
@@ -146,7 +133,7 @@
         <article class="save-card">
           <a class="card-cover-link" href="/saves/{{ save.id }}" tabindex="-1" aria-hidden="true">
             {% if let Some(cover) = save.cover_url %}
-              <img class="card-cover" src="{{ cover }}" alt="" loading="lazy" decoding="async">
+              <img class="card-cover" src="{{ cover }}" alt="" width="640" height="360" decoding="async"{% if loop.index <= 3 %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>
             {% else %}
               <div class="card-cover auto-cover auto-cover-theme-{{ save.cover_theme }}">
                 <span class="auto-cover-initials">{{ save.game_initials }}</span>
@@ -172,17 +159,18 @@
             {% endif %}
 
             <div class="card-meta">
-              <span class="meta-author" title="Autor · publicado em {{ save.created_at_human }}">{{ save.author_username }}</span>
+              <div class="meta-author-group">
+                <a class="meta-author" href="/u/{{ save.author_username }}">{{ save.author_username }}</a>
+                <span aria-hidden="true">·</span>
+                <time class="meta-date tabular">{{ save.created_at_human }}</time>
+              </div>
               <span class="meta-stats tabular">
                 <span>{{ save.file_size_human }}</span>
                 <span aria-hidden="true">·</span>
                 <span class="meta-dl" title="Downloads">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                  </svg>
-                  {{ save.downloads_count }}
+                  <svg class="icon" width="16" height="16" aria-hidden="true"><use href="/static/icons.svg#download"></use></svg>
+                  <span>{{ save.downloads_count }}</span>
+                  <span class="sr-only">downloads</span>
                 </span>
               </span>
             </div>
@@ -195,7 +183,7 @@
   {% if !grid.saves.is_empty() && grid.total_pages > 1 %}
     <nav class="pagination" aria-label="Paginação">
       {% if let Some(prev) = grid.prev_url %}
-        <a class="btn btn-secondary btn-sm" href="{{ prev }}" hx-get="{{ prev }}" hx-target="#save-grid-container" hx-swap="outerHTML" hx-push-url="true">Anterior</a>
+        <a class="btn btn-secondary btn-sm" href="{{ prev }}" hx-get="{{ prev }}" hx-target="#save-grid-container" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#htmx-top-progress" data-pagination-link="true">Anterior</a>
       {% endif %}
 
       <div class="page-numbers">
@@ -207,13 +195,15 @@
             hx-target="#save-grid-container"
             hx-swap="outerHTML"
             hx-push-url="true"
+            hx-indicator="#htmx-top-progress"
+            data-pagination-link="true"
             {% if p.active %}aria-current="page"{% endif %}
           >{{ p.number }}</a>
         {% endfor %}
       </div>
 
       {% if let Some(next) = grid.next_url %}
-        <a class="btn btn-secondary btn-sm" href="{{ next }}" hx-get="{{ next }}" hx-target="#save-grid-container" hx-swap="outerHTML" hx-push-url="true">Próxima</a>
+        <a class="btn btn-secondary btn-sm" href="{{ next }}" hx-get="{{ next }}" hx-target="#save-grid-container" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#htmx-top-progress" data-pagination-link="true">Próxima</a>
       {% endif %}
     </nav>
   {% endif %}
