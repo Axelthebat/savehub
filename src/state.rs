@@ -1,5 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -14,14 +15,16 @@ pub struct AppState {
     pub pool: PgPool,
     pub config: Arc<Config>,
     pub rate_limiter: RateLimiter,
+    pub setup_completed: Arc<AtomicBool>,
 }
 
 impl AppState {
-    pub fn new(pool: PgPool, config: Config) -> Self {
+    pub fn new(pool: PgPool, config: Config, setup_completed: bool) -> Self {
         Self {
             pool,
             config: Arc::new(config),
             rate_limiter: RateLimiter::new(),
+            setup_completed: Arc::new(AtomicBool::new(setup_completed)),
         }
     }
 }

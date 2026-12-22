@@ -11,7 +11,13 @@ struct SessionUserRow {
     username: String,
     email: String,
     role: String,
-    created_at: DateTime<Utc>,
+    is_master: bool,
+    avatar_path: Option<String>,
+    bio: String,
+    show_email: bool,
+    show_join_date: bool,
+    show_saves: bool,
+    profile_public: bool,
 }
 
 pub async fn create_session(
@@ -42,10 +48,13 @@ pub async fn find_user_by_session(
 ) -> Result<Option<CurrentUser>, AppError> {
     let row = sqlx::query_as::<_, SessionUserRow>(
         r#"
-        SELECT u.id, u.username, u.email, u.role, u.created_at
+        SELECT
+            u.id, u.username, u.email, u.role, u.is_master,
+            u.avatar_path, u.bio, u.show_email, u.show_join_date,
+            u.show_saves, u.profile_public
         FROM sessions s
         JOIN users u ON u.id = s.user_id
-        WHERE s.id = $1 AND s.expires_at > now()
+        WHERE s.id = $1 AND s.expires_at > now() AND u.is_banned = FALSE
         LIMIT 1
         "#,
     )
@@ -58,7 +67,13 @@ pub async fn find_user_by_session(
         username: r.username,
         email: r.email,
         role: r.role,
-        created_at: r.created_at,
+        is_master: r.is_master,
+        avatar_path: r.avatar_path,
+        bio: r.bio,
+        show_email: r.show_email,
+        show_join_date: r.show_join_date,
+        show_saves: r.show_saves,
+        profile_public: r.profile_public,
     }))
 }
 
@@ -68,6 +83,29 @@ pub async fn delete_session(pool: &PgPool, session_id_hash: &str) -> Result<(), 
         .execute(pool)
         .await?;
     Ok(())
+}
+
+pub async fn delete_other_sessions(
+    pool: &PgPool,
+    user_id: Uuid,
+    current_session_hash: &str,
+) -> Result<u64, AppError> {
+    let res = sqlx::query("DELETE FROM sessions WHERE user_id = $1 AND id <> $2")
+        .bind(user_id)
+        .bind(current_session_hash)
+        .execute(pool)
+        .await?;
+    Ok(res.rows_affected())
+}
+
+pub async fn count_user_sessions(pool: &PgPool, user_id: Uuid) -> Result<i64, AppError> {
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::bigint FROM sessions WHERE user_id = $1 AND expires_at > now()",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(count)
 }
 
 pub async fn delete_expired_sessions(pool: &PgPool) -> Result<u64, AppError> {

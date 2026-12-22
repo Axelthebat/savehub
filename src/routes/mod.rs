@@ -1,6 +1,11 @@
+pub mod admin;
 pub mod auth;
 pub mod health;
 pub mod media;
 pub mod pages;
 pub mod saves;
+pub mod settings;
+pub mod setup;
 pub mod share;
+pub mod social;
+pub mod versions;

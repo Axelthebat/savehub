@@ -11,6 +11,10 @@
     {% endif %}
 
     <form method="post" action="/register" class="auth-form">
+      <div class="hp-field" aria-hidden="true">
+        <label for="website">Não preencha este campo</label>
+        <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
       <div class="field">
         <label for="username">Nome de usuário</label>
         <input id="username" name="username" type="text" required minlength="3" maxlength="32" autocomplete="username" value="{{ username }}" placeholder="ex.: axel_br">

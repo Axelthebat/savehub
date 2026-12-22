@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <section class="panel auth-card" aria-labelledby="forgot-heading">
+    <h1 id="forgot-heading">Recuperar conta</h1>
+    <p class="auth-subtitle">Use um dos seus códigos de recuperação de uso único para definir uma nova senha.</p>
+
+    {% if let Some(err) = error_message %}
+      <div class="alert alert-error" role="alert">{{ err }}</div>
+    {% endif %}
+
+    <form method="post" action="/forgot-password" class="auth-form">
+      <div class="hp-field" aria-hidden="true">
+        <label for="website">Não preencha este campo</label>
+        <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label for="identifier">Usuário ou e-mail</label>
+        <input id="identifier" name="identifier" type="text" required value="{{ identifier }}" autocomplete="username">
+      </div>
+
+      <div class="field">
+        <label for="recovery_code">Código de recuperação</label>
+        <input id="recovery_code" name="recovery_code" type="text" required placeholder="XXXX-XXXX-XXXX" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label for="new_password">Nova senha (mín. 8 caracteres)</label>
+        <input id="new_password" name="new_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+      </div>
+
+      <div class="field">
+        <label for="new_password_confirm">Confirmar nova senha</label>
+        <input id="new_password_confirm" name="new_password_confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">Redefinir senha</button>
+    </form>
+
+    <p class="auth-footer">
+      Lembrou a senha? <a href="/login">Voltar para entrar</a>
+    </p>
+  </section>
+</div>
+{% endblock %}

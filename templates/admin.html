@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="admin-page">
+  <header class="form-header">
+    <h1>Painel Admin {% if actor_is_master %}<span class="badge badge-master">master</span>{% endif %}</h1>
+    <p class="form-subtitle">Configure a instância, gerencie contas e acompanhe o log de auditoria de segurança.</p>
+  </header>
+
+  {% if let Some(banner) = status_banner %}
+    <div class="alert alert-success" role="status">{{ banner }}</div>
+  {% endif %}
+
+  <section class="panel admin-section">
+    <h2>Configurações da instância</h2>
+    <form method="post" action="/admin/settings" class="auth-form">
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="site_name">Nome da instância</label>
+          <input id="site_name" name="site_name" type="text" required maxlength="60" value="{{ site_name }}">
+        </div>
+        <div class="field">
+          <label for="site_description">Descrição</label>
+          <input id="site_description" name="site_description" type="text" maxlength="240" value="{{ site_description }}">
+        </div>
+      </div>
+      <div class="checkbox-stack">
+        <label class="checkbox-row">
+          <input type="checkbox" name="allow_registration"{% if site_allow_registration %} checked{% endif %}>
+          <span>Permitir novos cadastros públicos</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" name="allow_comments"{% if site_allow_comments %} checked{% endif %}>
+          <span>Permitir comentários em saves e perfis</span>
+        </label>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary btn-sm">Salvar configurações</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel admin-section">
+    <h2>Usuários ({{ users.len() }})</h2>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Usuário</th>
+            <th>E-mail</th>
+            <th>Papel</th>
+            <th>Saves</th>
+            <th>Desde</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td><a href="/u/{{ u.username }}"><strong>{{ u.username }}</strong></a>{% if u.is_banned %} <span class="badge badge-danger-solid">banido</span>{% endif %}</td>
+              <td>{{ u.email }}</td>
+              <td>
+                {% if u.is_master %}
+                  <span class="badge badge-master">master</span>
+                {% else if u.role == "admin" %}
+                  <span class="badge badge-admin">admin</span>
+                {% else %}
+                  <span class="badge badge-muted">user</span>
+                {% endif %}
+              </td>
+              <td class="tabular">{{ u.saves_count }}</td>
+              <td class="tabular">{{ u.created_at_human }}</td>
+              <td>
+                <div class="table-actions">
+                  {% if !u.is_master %}
+                    {% if actor_is_master %}
+                      <form method="post" action="/admin/users/{{ u.id }}/role" class="inline-form">
+                        {% if u.role == "admin" %}
+                          <input type="hidden" name="role" value="user">
+                          <button type="submit" class="btn btn-secondary btn-xs">Remover admin</button>
+                        {% else %}
+                          <input type="hidden" name="role" value="admin">
+                          <button type="submit" class="btn btn-secondary btn-xs">Tornar admin</button>
+                        {% endif %}
+                      </form>
+                    {% endif %}
+                    <form method="post" action="/admin/users/{{ u.id }}/ban" class="inline-form">
+                      <button type="submit" class="btn {% if u.is_banned %}btn-secondary{% else %}btn-danger{% endif %} btn-xs">
+                        {% if u.is_banned %}Desbanir{% else %}Banir{% endif %}
+                      </button>
+                    </form>
+                  {% endif %}
+                  <form method="post" action="/admin/users/{{ u.id }}/recovery-codes" class="inline-form" data-confirm="Gerar novos códigos de recuperação para {{ u.username }}?">
+                    <button type="submit" class="btn btn-secondary btn-xs">Reset códigos</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel admin-section">
+    <h2>Auditoria recente</h2>
+    {% if audit_logs.is_empty() %}
+      <p class="field-hint">Nenhum evento registrado ainda.</p>
+    {% else %}
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Ator</th>
+              <th>Ação</th>
+              <th>Alvo</th>
+              <th>Detalhes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in audit_logs %}
+              <tr>
+                <td class="tabular">{{ log.created_at_human }}</td>
+                <td>{{ log.actor }}</td>
+                <td><code>{{ log.action }}</code></td>
+                <td>{{ log.target }}</td>
+                <td>{{ log.details }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

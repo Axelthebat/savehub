@@ -8,14 +8,15 @@ use uuid::Uuid;
 use crate::auth::middleware::{OptionalUser, is_htmx_request};
 use crate::config::PLATFORMS;
 use crate::db::saves::{self, SaveSearchParams, SortOrder};
-use crate::db::share_links;
+use crate::db::{settings, share_links, social, versions};
 use crate::error::AppError;
 use crate::markdown::{DescriptionFormat, render_sanitized_markdown};
 use crate::state::AppState;
 use crate::templates::{
-    CatalogGridData, IndexTemplate, NavState, OgMeta, PageLink, SaveDetailTemplate, SaveDetailView,
-    SaveGridPartial, ShareLinkView, build_catalog_url, build_platform_links, build_tag_links,
-    card_from_row, normalize_tags, request_base_url, summarize_text,
+    CatalogGridData, CommentView, IndexTemplate, NavState, OgMeta, PageLink, SaveDetailTemplate,
+    SaveDetailView, SaveGridPartial, SaveVersionView, ShareLinkView, build_catalog_url,
+    build_platform_links, build_tag_links, card_from_row, normalize_tags, request_base_url,
+    summarize_text,
 };
 
 const PAGE_SIZE: i64 = 12;
@@ -141,7 +142,8 @@ pub async fn catalog_page(
         return Ok(Html(html).into_response());
     }
 
-    let (platform_facets, tag_facets, (total_saves_all, total_downloads_all)) = tokio::try_join!(
+    let (site, platform_facets, tag_facets, (total_saves_all, total_downloads_all)) = tokio::try_join!(
+        settings::get_settings(&state.pool),
         saves::list_platform_counts(&state.pool),
         saves::list_popular_tags(&state.pool, 20),
         saves::total_stats(&state.pool),
@@ -164,9 +166,10 @@ pub async fn catalog_page(
         &view_mode,
     );
 
-    let nav = NavState::from_user(user.as_ref(), state.config.allow_registration, "/");
+    let page_title = format!("{} — Biblioteca de Saves", site.site_name);
+    let nav = NavState::from_user(user.as_ref(), site.allow_registration, "/");
     let html = IndexTemplate {
-        title: "SaveHub — Biblioteca de Saves",
+        title: &page_title,
         current_user_name: nav.current_user_name,
         current_user_is_admin: nav.current_user_is_admin,
         allow_registration: nav.allow_registration,
@@ -192,7 +195,14 @@ pub async fn save_detail_page(
     let detail = saves::find_save_detail(&state.pool, id)
         .await?
         .ok_or_else(|| AppError::NotFound("Save não encontrado.".to_string()))?;
-    let images = saves::list_save_images(&state.pool, id).await?;
+
+    let (site, images, version_rows, votes, comment_rows) = tokio::try_join!(
+        settings::get_settings(&state.pool),
+        saves::list_save_images(&state.pool, id),
+        versions::list_for_save(&state.pool, id),
+        social::get_save_votes(&state.pool, id, user.as_ref().map(|u| u.id)),
+        social::list_save_comments(&state.pool, id),
+    )?;
 
     let format = DescriptionFormat::from_input(&detail.description_format);
     let description_html = if format.is_markdown() {
@@ -259,19 +269,33 @@ pub async fn save_detail_page(
     let status_banner = match query.status.as_deref() {
         Some("created") => Some("Save publicado com sucesso."),
         Some("updated") => Some("Alterações salvas com sucesso."),
+        Some("version_created") => Some("Nova versão publicada no histórico."),
         Some("shared") => Some("Link de compartilhamento criado e pronto para copiar."),
         Some("share_revoked") => Some("Link de compartilhamento revogado."),
         _ => None,
     };
 
-    let page_title = format!("{} — {} | SaveHub", detail.title, detail.game_name);
+    let versions_view: Vec<SaveVersionView> = version_rows
+        .into_iter()
+        .enumerate()
+        .map(|(idx, v)| SaveVersionView::from_row(id, v, idx == 0))
+        .collect();
+
+    let comments: Vec<CommentView> = comment_rows
+        .into_iter()
+        .map(|c| {
+            let can_delete = can_manage || user.as_ref().is_some_and(|u| u.id == c.author_id);
+            CommentView::from_row(c, can_delete)
+        })
+        .collect();
+
+    let page_title = format!(
+        "{} — {} | {}",
+        detail.title, detail.game_name, site.site_name
+    );
     let save_view = SaveDetailView::from_row(detail, images, description_html);
     let current_path = format!("/saves/{id}");
-    let nav = NavState::from_user(
-        user.as_ref(),
-        state.config.allow_registration,
-        &current_path,
-    );
+    let nav = NavState::from_user(user.as_ref(), site.allow_registration, &current_path);
 
     let html = SaveDetailTemplate {
         title: &page_title,
@@ -287,6 +311,13 @@ pub async fn save_detail_page(
         share_links: share_links_view,
         highlighted_share_url,
         share_dialog_open,
+        versions: versions_view,
+        likes: votes.likes,
+        dislikes: votes.dislikes,
+        user_vote: votes.user_vote,
+        can_vote: user.is_some(),
+        allow_comments: site.allow_comments,
+        comments,
     }
     .render()?;
     Ok(Html(html).into_response())

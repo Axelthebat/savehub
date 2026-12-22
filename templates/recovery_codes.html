@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <section class="panel recovery-card">
+    <h1>{{ heading }}</h1>
+    <p class="auth-subtitle">{{ subtitle }}</p>
+
+    <div class="codes-grid" id="recovery-codes-block">
+      {% for code in codes %}
+        <code class="recovery-code-item">{{ code }}</code>
+      {% endfor %}
+    </div>
+
+    <div class="recovery-actions">
+      <button
+        type="button"
+        class="btn btn-secondary"
+        data-copy-target="recovery-codes-block"
+        data-copy-label="Todos os códigos foram copiados."
+        data-feedback-target="codes-copy-feedback"
+      >
+        Copiar todos os códigos
+      </button>
+      <a class="btn btn-primary" href="{{ continue_url }}">{{ continue_label }}</a>
+    </div>
+    <p id="codes-copy-feedback" class="copy-feedback" role="status" aria-live="polite"></p>
+  </section>
+</div>
+{% endblock %}

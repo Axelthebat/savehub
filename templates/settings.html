@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-page">
+  <header class="form-header">
+    <div class="header-with-action">
+      <div>
+        <h1>Configurações da conta</h1>
+        <p class="form-subtitle">Avatar, biografia, privacidade, senha e recuperação de acesso de <strong>{{ username }}</strong>.</p>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="/u/{{ username }}">Ver perfil público</a>
+    </div>
+  </header>
+
+  {% if let Some(banner) = status_banner %}
+    <div class="alert alert-success" role="status">{{ banner }}</div>
+  {% endif %}
+  {% if let Some(err) = error_message %}
+    <div class="alert alert-error" role="alert">{{ err }}</div>
+  {% endif %}
+
+  <div class="settings-grid">
+    <section class="panel settings-card">
+      <h2>Avatar</h2>
+      <div class="avatar-settings-row">
+        {% if let Some(av) = avatar_url %}
+          <img class="avatar-lg" src="{{ av }}" alt="Seu avatar atual">
+        {% else %}
+          <div class="avatar-lg avatar-fallback" aria-hidden="true">{{ username }}</div>
+        {% endif %}
+
+        <div class="avatar-controls">
+          <form method="post" action="/settings/avatar" enctype="multipart/form-data" class="avatar-upload-form">
+            <input type="file" name="avatar" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" required>
+            <button type="submit" class="btn btn-primary btn-sm">Enviar avatar</button>
+          </form>
+          {% if avatar_url.is_some() %}
+            <form method="post" action="/settings/avatar/delete">
+              <button type="submit" class="btn btn-danger btn-xs">Remover avatar</button>
+            </form>
+          {% endif %}
+          <p class="field-hint">PNG, JPEG ou WebP (validado por conteúdo real, máx. 5 MB).</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel settings-card">
+      <h2>Perfil e privacidade</h2>
+      <form method="post" action="/settings/profile" class="auth-form">
+        <div class="field">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" required maxlength="254" value="{{ email }}">
+        </div>
+
+        <div class="field">
+          <label for="bio">Biografia</label>
+          <textarea id="bio" name="bio" rows="4" maxlength="1000" placeholder="Conte quais jogos você curte, emuladores que usa, etc.">{{ bio }}</textarea>
+        </div>
+
+        <div class="checkbox-stack">
+          <label class="checkbox-row">
+            <input type="checkbox" name="profile_public"{% if profile_public %} checked{% endif %}>
+            <span>Manter perfil público visível em <code>/u/{{ username }}</code></span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" name="show_saves"{% if show_saves %} checked{% endif %}>
+            <span>Mostrar minha lista de saves no perfil</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" name="show_join_date"{% if show_join_date %} checked{% endif %}>
+            <span>Mostrar data em que entrei na comunidade</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" name="show_email"{% if show_email %} checked{% endif %}>
+            <span>Exibir meu e-mail publicamente (desativado por padrão por privacidade)</span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-sm">Salvar perfil e privacidade</button>
+      </form>
+    </section>
+
+    <section class="panel settings-card">
+      <h2>Alterar senha</h2>
+      <form method="post" action="/settings/password" class="auth-form">
+        <div class="field">
+          <label for="current_password">Senha atual</label>
+          <input id="current_password" name="current_password" type="password" required maxlength="128" autocomplete="current-password">
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="new_password">Nova senha (mín. 8 caracteres)</label>
+            <input id="new_password" name="new_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+          </div>
+          <div class="field">
+            <label for="new_password_confirm">Confirmar nova senha</label>
+            <input id="new_password_confirm" name="new_password_confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-sm">Atualizar senha</button>
+      </form>
+    </section>
+
+    <section class="panel settings-card">
+      <h2>Segurança e recuperação</h2>
+      <div class="security-row">
+        <div>
+          <strong>Códigos de recuperação</strong>
+          <p class="field-hint">{{ unused_recovery_codes }} código(s) não utilizado(s) disponível(is).</p>
+        </div>
+        <form method="post" action="/settings/recovery-codes" data-confirm="Gerar novos códigos? Os códigos anteriores serão invalidados.">
+          <button type="submit" class="btn btn-secondary btn-sm">Gerar novos códigos</button>
+        </form>
+      </div>
+      <div class="security-row">
+        <div>
+          <strong>Sessões ativas</strong>
+          <p class="field-hint">{{ active_sessions }} sessão(ões) conectada(s) nesta conta.</p>
+        </div>
+        <form method="post" action="/settings/sessions/revoke-others">
+          <button type="submit" class="btn btn-danger btn-sm">Encerrar outras sessões</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

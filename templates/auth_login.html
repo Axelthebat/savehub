@@ -6,6 +6,9 @@
     <h1 id="login-heading">Entrar no SaveHub</h1>
     <p class="auth-subtitle">Acesse sua conta para publicar e gerenciar seus saves.</p>
 
+    {% if let Some(banner) = status_banner %}
+      <div class="alert alert-success" role="status">{{ banner }}</div>
+    {% endif %}
     {% if let Some(err) = error_message %}
       <div class="alert alert-error" role="alert">{{ err }}</div>
     {% endif %}
@@ -26,6 +29,7 @@
       <button type="submit" class="btn btn-primary btn-block">Entrar</button>
     </form>
 
+    <p class="auth-footer"><a href="/forgot-password">Esqueci minha senha (usar código de recuperação)</a></p>
     {% if allow_registration %}
       <p class="auth-footer">Ainda não tem conta? <a href="/register">Criar conta</a></p>
     {% endif %}

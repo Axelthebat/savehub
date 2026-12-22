@@ -37,10 +37,14 @@
             </svg>
             Publicar
           </a>
-          <a class="nav-link nav-user{% if current_path == "/profile" %} active{% endif %}" href="/profile" {% if current_path == "/profile" %}aria-current="page"{% endif %}>
+          <a class="nav-link nav-user{% if current_path == "/profile" %} active{% endif %}" href="/u/{{ user_name }}" {% if current_path == "/profile" %}aria-current="page"{% endif %}>
             <span>{{ user_name }}</span>
             {% if current_user_is_admin %}<span class="badge badge-admin">admin</span>{% endif %}
           </a>
+          <a class="nav-link{% if current_path == "/settings" %} active{% endif %}" href="/settings" {% if current_path == "/settings" %}aria-current="page"{% endif %}>Configurações</a>
+          {% if current_user_is_admin %}
+            <a class="nav-link{% if current_path == "/admin" %} active{% endif %}" href="/admin" {% if current_path == "/admin" %}aria-current="page"{% endif %}>Admin</a>
+          {% endif %}
           <form method="post" action="/logout" class="inline-form">
             <button type="submit" class="nav-link nav-btn">Sair</button>
           </form>

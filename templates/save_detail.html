@@ -37,7 +37,7 @@
       <div class="detail-submeta">
         <span class="badge badge-platform">{{ save.platform }}</span>
         <span class="detail-byline">
-          por <strong>{{ save.author_username }}</strong>
+          por <a href="/u/{{ save.author_username }}"><strong>{{ save.author_username }}</strong></a>
           · <time>{{ save.created_at_human }}</time>
           {% if save.is_updated %}
             · atualizado em <time>{{ save.updated_at_human }}</time>
@@ -104,6 +104,122 @@
         <div class="plain-body">{{ save.description_raw }}</div>
       {% endif %}
     </section>
+
+    <section id="versions" class="panel versions-panel" aria-labelledby="versions-heading">
+      <div class="panel-header-row">
+        <h2 id="versions-heading">Histórico de versões ({{ versions.len() }})</h2>
+        <span class="badge badge-muted">Estilo commits</span>
+      </div>
+
+      {% if can_manage %}
+        <details class="version-upload-drawer">
+          <summary class="btn btn-secondary btn-sm">Publicar nova versão</summary>
+          <form method="post" action="/saves/{{ save.id }}/versions" enctype="multipart/form-data" class="version-form">
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="version_label">Rótulo da versão</label>
+                <input id="version_label" name="version_label" type="text" maxlength="48" placeholder="Ex.: v1.1, pós-DLC">
+              </div>
+              <div class="field">
+                <label for="version_file">Novo arquivo <span class="req">*</span></label>
+                <input id="version_file" name="save_file" type="file" required accept=".zip,.7z,.rar,.tar,.gz,.tgz,.xz,.zst,.bz2,.sav,.save,.bin,.dat,.sl2,.bak,.gci,.psv,.mcr,.mcd,.srm,.ess,.fos,.sv,.bks,.savegame,.dsv,.xml,.json,.psu,.cbs,.max,.sps,.xps,.sfo,.pfd,.vmp,.raw">
+              </div>
+            </div>
+            <div class="field">
+              <label for="changelog">O que mudou (mensagem do commit) <span class="req">*</span></label>
+              <input id="changelog" name="changelog" type="text" maxlength="1000" required placeholder="Ex.: Adicionadas armas da DLC e corrigido slot 2">
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary btn-sm">Enviar nova versão</button>
+            </div>
+          </form>
+        </details>
+      {% endif %}
+
+      <ol class="commit-list">
+        {% for v in versions %}
+          <li class="commit-item{% if v.is_latest %} is-latest{% endif %}">
+            <div class="commit-main">
+              <div class="commit-title-row">
+                <span class="badge {% if v.is_latest %}badge-latest{% else %}badge-muted{% endif %}">{{ v.version_label }}</span>
+                {% if v.is_latest %}<span class="badge badge-muted">atual</span>{% endif %}
+                <span class="commit-message">{{ v.changelog }}</span>
+              </div>
+              <div class="commit-meta tabular">
+                <a href="/u/{{ v.author_username }}">{{ v.author_username }}</a>
+                <span>·</span>
+                <time>{{ v.created_at_human }}</time>
+                <span>·</span>
+                <code>{{ v.sha_short }}</code>
+                <span>·</span>
+                <span>{{ v.file_size_human }}</span>
+                <span>·</span>
+                <span>{{ v.downloads_count }} downloads</span>
+                <span class="commit-rev">#{{ v.version_number }}</span>
+              </div>
+            </div>
+            <a class="btn btn-secondary btn-xs" href="{{ v.download_url }}" aria-label="Baixar versão {{ v.version_label }}">Baixar</a>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <section id="comments" class="panel comments-panel" aria-labelledby="comments-heading">
+      <div class="panel-header-row">
+        <h2 id="comments-heading">Comentários ({{ comments.len() }})</h2>
+      </div>
+
+      {% if allow_comments %}
+        {% if current_user_name.is_some() %}
+          <form method="post" action="/saves/{{ save.id }}/comments" class="comment-form">
+            <label for="save-comment-body" class="sr-only">Escreva um comentário</label>
+            <textarea id="save-comment-body" name="body" rows="3" maxlength="2000" required placeholder="Diga se funcionou, qual patch usou ou deixe uma dica…"></textarea>
+            <div class="comment-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Publicar comentário</button>
+            </div>
+          </form>
+        {% else %}
+          <p class="field-hint"><a href="/login">Entre na sua conta</a> para comentar neste save.</p>
+        {% endif %}
+      {% else %}
+        <p class="field-hint">Comentários estão desativados nesta instância.</p>
+      {% endif %}
+
+      {% if comments.is_empty() %}
+        <p class="comments-empty">Nenhum comentário ainda.</p>
+      {% else %}
+        <ul class="comment-list">
+          {% for c in comments %}
+            <li class="comment-item">
+              <div class="comment-header">
+                <a class="comment-author" href="/u/{{ c.author_username }}">
+                  {% if let Some(av) = c.author_avatar_url %}
+                    <img class="avatar-sm" src="{{ av }}" alt="">
+                  {% else %}
+                    <span class="avatar-sm avatar-fallback" aria-hidden="true">{{ c.author_initials }}</span>
+                  {% endif %}
+                  <strong>{{ c.author_username }}</strong>
+                  {% if c.author_is_master %}
+                    <span class="badge badge-master">master</span>
+                  {% else if c.author_is_admin %}
+                    <span class="badge badge-admin">admin</span>
+                  {% endif %}
+                </a>
+                <div class="comment-meta-right">
+                  <time class="comment-time">{{ c.created_at_human }}</time>
+                  {% if c.can_delete %}
+                    <form method="post" action="/saves/{{ save.id }}/comments/{{ c.id }}/delete" class="inline-form">
+                      <button type="submit" class="btn btn-danger btn-xs">Excluir</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+              <p class="comment-body">{{ c.body }}</p>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
   </div>
 
   <aside class="detail-sidebar" aria-label="Arquivo e metadados">
@@ -128,6 +244,46 @@
         Compartilhar
       </button>
 
+      <div id="votes" class="vote-bar vote-bar-sidebar" aria-label="Avaliar este save">
+        {% if can_vote %}
+          <form method="post" action="/saves/{{ save.id }}/vote" class="vote-form-grow">
+            <input type="hidden" name="value" value="1">
+            <button type="submit" class="vote-btn vote-btn-block{% if user_vote == 1 %} active-like{% endif %}" aria-label="Curtir save">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"></path>
+                <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+              </svg>
+              <span class="tabular">{{ likes }}</span>
+            </button>
+          </form>
+          <form method="post" action="/saves/{{ save.id }}/vote" class="vote-form-grow">
+            <input type="hidden" name="value" value="-1">
+            <button type="submit" class="vote-btn vote-btn-block{% if user_vote == -1 %} active-dislike{% endif %}" aria-label="Não curtir save">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z"></path>
+                <path d="M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path>
+              </svg>
+              <span class="tabular">{{ dislikes }}</span>
+            </button>
+          </form>
+        {% else %}
+          <span class="vote-static tabular" title="Curtidas">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"></path>
+              <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+            </svg>
+            {{ likes }}
+          </span>
+          <span class="vote-static tabular" title="Não curtidas">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z"></path>
+              <path d="M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path>
+            </svg>
+            {{ dislikes }}
+          </span>
+        {% endif %}
+      </div>
+
       <dl class="meta-list">
         <div class="meta-row">
           <dt>Arquivo</dt>
@@ -143,7 +299,7 @@
         </div>
         <div class="meta-row">
           <dt>Autor</dt>
-          <dd>{{ save.author_username }}</dd>
+          <dd><a href="/u/{{ save.author_username }}">{{ save.author_username }}</a></dd>
         </div>
         <div class="meta-row">
           <dt>Plataforma</dt>

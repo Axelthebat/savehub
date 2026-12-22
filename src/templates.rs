@@ -8,6 +8,8 @@ use uuid::Uuid;
 use crate::auth::middleware::CurrentUser;
 use crate::db::saves::{FacetCount, SaveCardRow, SaveDetailRow, SaveImageRow};
 use crate::db::share_links::ShareLinkRow;
+use crate::db::social::CommentRow;
+use crate::db::versions::SaveVersionRow;
 use crate::markdown::DescriptionFormat;
 
 pub struct SaveCardView {
@@ -27,6 +29,89 @@ pub struct SaveCardView {
 
 fn cover_url_from_opt(image_path: Option<String>) -> Option<String> {
     image_path.map(|name| format!("/media/images/{name}"))
+}
+
+pub fn avatar_url_from_opt(avatar_path: Option<String>) -> Option<String> {
+    avatar_path.map(|name| format!("/media/avatars/{name}"))
+}
+
+pub struct SaveVersionView {
+    pub version_label: String,
+    pub version_number: i32,
+    pub changelog: String,
+    pub file_size_human: String,
+    pub sha_short: String,
+    pub downloads_count: i64,
+    pub created_at_human: String,
+    pub author_username: String,
+    pub download_url: String,
+    pub is_latest: bool,
+}
+
+impl SaveVersionView {
+    pub fn from_row(save_id: Uuid, v: SaveVersionRow, is_latest: bool) -> Self {
+        let sha_short: String = v.file_sha256.chars().take(10).collect();
+        Self {
+            version_label: v.version_label,
+            version_number: v.version_number,
+            changelog: v.changelog,
+            file_size_human: format_bytes(v.file_size),
+            sha_short,
+            downloads_count: v.downloads_count,
+            created_at_human: format_date_time(&v.created_at),
+            author_username: v.author_username,
+            download_url: format!("/saves/{save_id}/versions/{}/download", v.id),
+            is_latest,
+        }
+    }
+}
+
+pub struct CommentView {
+    pub id: Uuid,
+    pub author_username: String,
+    pub author_initials: String,
+    pub author_avatar_url: Option<String>,
+    pub author_is_admin: bool,
+    pub author_is_master: bool,
+    pub body: String,
+    pub created_at_human: String,
+    pub can_delete: bool,
+}
+
+impl CommentView {
+    pub fn from_row(r: CommentRow, can_delete: bool) -> Self {
+        let initials = game_initials(&r.author_username);
+        Self {
+            id: r.id,
+            author_username: r.author_username,
+            author_initials: initials,
+            author_avatar_url: avatar_url_from_opt(r.author_avatar_path),
+            author_is_admin: r.author_role == "admin",
+            author_is_master: r.author_is_master,
+            body: r.body,
+            created_at_human: format_date_time(&r.created_at),
+            can_delete,
+        }
+    }
+}
+
+pub struct AdminUserView {
+    pub id: Uuid,
+    pub username: String,
+    pub email: String,
+    pub role: String,
+    pub is_master: bool,
+    pub is_banned: bool,
+    pub created_at_human: String,
+    pub saves_count: i64,
+}
+
+pub struct AdminAuditView {
+    pub action: String,
+    pub actor: String,
+    pub target: String,
+    pub details: String,
+    pub created_at_human: String,
 }
 
 pub fn cover_theme_index(game_name: &str) -> usize {
@@ -308,6 +393,13 @@ pub struct SaveDetailTemplate<'a> {
     pub share_links: Vec<ShareLinkView>,
     pub highlighted_share_url: Option<String>,
     pub share_dialog_open: bool,
+    pub versions: Vec<SaveVersionView>,
+    pub likes: i64,
+    pub dislikes: i64,
+    pub user_vote: i16,
+    pub can_vote: bool,
+    pub allow_comments: bool,
+    pub comments: Vec<CommentView>,
 }
 
 #[derive(Template)]
@@ -348,9 +440,122 @@ pub struct LoginTemplate<'a> {
     pub current_user_is_admin: bool,
     pub allow_registration: bool,
     pub current_path: &'a str,
+    pub status_banner: Option<&'a str>,
     pub error_message: Option<String>,
     pub identifier: String,
     pub next: String,
+}
+
+#[derive(Template)]
+#[template(path = "auth_forgot.html")]
+pub struct ForgotPasswordTemplate<'a> {
+    pub title: &'a str,
+    pub current_user_name: Option<&'a str>,
+    pub current_user_is_admin: bool,
+    pub allow_registration: bool,
+    pub current_path: &'a str,
+    pub error_message: Option<String>,
+    pub identifier: String,
+}
+
+#[derive(Template)]
+#[template(path = "setup.html")]
+pub struct SetupTemplate<'a> {
+    pub title: &'a str,
+    pub current_user_name: Option<&'a str>,
+    pub current_user_is_admin: bool,
+    pub allow_registration: bool,
+    pub current_path: &'a str,
+    pub error_message: Option<String>,
+    pub site_name: String,
+    pub site_description: String,
+    pub username: String,
+    pub email: String,
+}
+
+#[derive(Template)]
+#[template(path = "recovery_codes.html")]
+pub struct RecoveryCodesTemplate<'a> {
+    pub title: &'a str,
+    pub current_user_name: Option<&'a str>,
+    pub current_user_is_admin: bool,
+    pub allow_registration: bool,
+    pub current_path: &'a str,
+    pub heading: &'a str,
+    pub subtitle: &'a str,
+    pub codes: Vec<String>,
+    pub continue_url: String,
+    pub continue_label: &'a str,
+}
+
+#[derive(Template)]
+#[template(path = "settings.html")]
+pub struct SettingsTemplate<'a> {
+    pub title: &'a str,
+    pub current_user_name: Option<&'a str>,
+    pub current_user_is_admin: bool,
+    pub allow_registration: bool,
+    pub current_path: &'a str,
+    pub status_banner: Option<&'a str>,
+    pub error_message: Option<String>,
+    pub username: &'a str,
+    pub email: &'a str,
+    pub bio: &'a str,
+    pub avatar_url: Option<String>,
+    pub show_email: bool,
+    pub show_join_date: bool,
+    pub show_saves: bool,
+    pub profile_public: bool,
+    pub unused_recovery_codes: i64,
+    pub active_sessions: i64,
+}
+
+#[derive(Template)]
+#[template(path = "public_profile.html")]
+pub struct PublicProfileTemplate<'a> {
+    pub title: &'a str,
+    pub current_user_name: Option<&'a str>,
+    pub current_user_is_admin: bool,
+    pub allow_registration: bool,
+    pub current_path: &'a str,
+    pub profile_username: &'a str,
+    pub profile_initials: String,
+    pub avatar_url: Option<String>,
+    pub role: &'a str,
+    pub is_master: bool,
+    pub is_banned: bool,
+    pub is_owner: bool,
+    pub is_private_hidden: bool,
+    pub bio: String,
+    pub visible_email: Option<String>,
+    pub visible_join_date: Option<String>,
+    pub saves: Vec<SaveCardView>,
+    pub show_saves_section: bool,
+    pub total_downloads: i64,
+    pub likes: i64,
+    pub dislikes: i64,
+    pub user_vote: i16,
+    pub can_vote: bool,
+    pub allow_comments: bool,
+    pub comments: Vec<CommentView>,
+}
+
+#[derive(Template)]
+#[template(path = "admin.html")]
+pub struct AdminTemplate<'a> {
+    pub title: &'a str,
+    pub current_user_name: Option<&'a str>,
+    pub current_user_is_admin: bool,
+    pub allow_registration: bool,
+    pub current_path: &'a str,
+    pub status_banner: Option<&'a str>,
+    pub site_name: String,
+    pub site_description: String,
+    pub site_allow_registration: bool,
+    pub site_allow_comments: bool,
+    pub actor_is_master: bool,
+    pub users: Vec<AdminUserView>,
+    pub audit_logs: Vec<AdminAuditView>,
 }
 
 #[derive(Template)]
@@ -364,22 +569,6 @@ pub struct RegisterTemplate<'a> {
     pub error_message: Option<String>,
     pub username: String,
     pub email: String,
-}
-
-#[derive(Template)]
-#[template(path = "profile.html")]
-pub struct ProfileTemplate<'a> {
-    pub title: &'a str,
-    pub current_user_name: Option<&'a str>,
-    pub current_user_is_admin: bool,
-    pub allow_registration: bool,
-    pub current_path: &'a str,
-    pub username: &'a str,
-    pub email: &'a str,
-    pub role: &'a str,
-    pub member_since: String,
-    pub saves: Vec<SaveCardView>,
-    pub total_downloads: i64,
 }
 
 pub fn format_bytes(bytes: i64) -> String {

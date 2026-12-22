@@ -14,6 +14,7 @@ use uuid::Uuid;
 use crate::auth::middleware::{AuthUser, CurrentUser};
 use crate::config::{CONSOLE_PLATFORMS, PC_PLATFORMS, PLATFORMS, SUGGESTED_TAGS, SUGGESTED_TITLES};
 use crate::db::saves::{self, NewSaveRecord, UpdateSaveRecord};
+use crate::db::{settings, versions};
 use crate::error::AppError;
 use crate::markdown::DescriptionFormat;
 use crate::state::{AppState, extract_client_ip};
@@ -650,15 +651,6 @@ pub async fn edit_save_submit(
     }
 
     let tags = normalize_tags(&tags_csv);
-    let new_file_tuple = new_save_file.as_ref().map(|f| {
-        (
-            f.stored_filename.as_str(),
-            f.original_filename.as_str(),
-            f.size_bytes,
-            f.sha256_hex.as_str(),
-        )
-    });
-
     let rec = UpdateSaveRecord {
         id,
         title: &save_title,
@@ -667,20 +659,38 @@ pub async fn edit_save_submit(
         description: &description,
         description_format: description_format.as_str(),
         tags: &tags,
-        new_file: new_file_tuple,
         remove_image_ids: &remove_image_ids,
         add_image_paths: &add_images,
         cover_image_id,
     };
 
     let cleanup = saves::update_save(&state.pool, &rec).await?;
+
+    // Preserve commit-style history when replacing the file through edit
+    if let Some(f) = new_save_file {
+        let vrec = versions::NewVersionRecord {
+            save_id: id,
+            author_id: user.id,
+            version_label: "",
+            changelog: "Arquivo atualizado via edição",
+            file_path: &f.stored_filename,
+            original_filename: &f.original_filename,
+            file_size: f.size_bytes,
+            file_sha256: &f.sha256_hex,
+        };
+        let vnum = versions::create_new_version(&state.pool, &vrec).await?;
+        settings::log_audit(
+            &state.pool,
+            Some(user.id),
+            "save.version_created",
+            &save_title,
+            &format!("v{vnum} (via edição)"),
+        )
+        .await;
+    }
+
     guard.commit();
 
-    if let Some(old_file) = cleanup.old_file_path
-        && is_safe_storage_filename(&old_file)
-    {
-        remove_file_if_exists(&saves_dir.join(old_file)).await;
-    }
     for old_img in cleanup.removed_image_paths {
         if is_safe_storage_filename(&old_img) {
             remove_file_if_exists(&images_dir.join(old_img)).await;
@@ -706,14 +716,24 @@ pub async fn delete_save_submit(
     }
 
     if let Some(assets) = saves::delete_save(&state.pool, id).await? {
-        if is_safe_storage_filename(&assets.file_path) {
-            remove_file_if_exists(&state.config.saves_dir().join(assets.file_path)).await;
+        for file_path in assets.file_paths {
+            if is_safe_storage_filename(&file_path) {
+                remove_file_if_exists(&state.config.saves_dir().join(file_path)).await;
+            }
         }
         for img in assets.image_paths {
             if is_safe_storage_filename(&img) {
                 remove_file_if_exists(&state.config.images_dir().join(img)).await;
             }
         }
+        settings::log_audit(
+            &state.pool,
+            Some(user.id),
+            "save.deleted",
+            &existing.title,
+            &existing.game_name,
+        )
+        .await;
     }
 
     Ok(Redirect::to("/").into_response())
@@ -743,7 +763,7 @@ pub async fn download_save(
     })?;
     let meta = file.metadata().await?;
 
-    saves::increment_downloads(&state.pool, id).await?;
+    versions::increment_latest_download(&state.pool, id).await?;
 
     let stream = ReaderStream::new(file);
     let body = Body::from_stream(stream);

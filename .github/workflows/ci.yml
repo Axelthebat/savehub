@@ -91,8 +91,8 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:3000/health | grep -q '"status":"ok"'
-          curl -fsS http://127.0.0.1:3000/ | grep -q 'SaveHub'
-          curl -fsS http://127.0.0.1:3000/register | grep -q 'Criar conta'
+          curl -fsSL http://127.0.0.1:3000/ | grep -q 'Configuração inicial'
+          curl -fsS http://127.0.0.1:3000/setup | grep -q 'Admin Master'
 
   docker:
     name: Compose & Docker Build

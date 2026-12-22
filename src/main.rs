@@ -37,16 +37,41 @@ pub fn build_router(state: AppState) -> Router {
             "/saves/{id}/edit",
             get(routes::saves::edit_save_page).post(routes::saves::edit_save_submit),
         )
+        .route(
+            "/saves/{id}/versions",
+            post(routes::versions::create_version_submit),
+        )
+        .route(
+            "/settings/avatar",
+            post(routes::settings::upload_avatar_submit),
+        )
         .layer(DefaultBodyLimit::disable());
 
     Router::new()
         .route("/health", get(routes::health::health_check))
+        .route(
+            "/setup",
+            get(routes::setup::setup_page).post(routes::setup::setup_submit),
+        )
         .route("/", get(routes::pages::catalog_page))
         .route("/saves/{id}", get(routes::pages::save_detail_page))
         .route("/saves/{id}/download", get(routes::saves::download_save))
         .route(
+            "/saves/{id}/versions/{version_id}/download",
+            get(routes::versions::download_version),
+        )
+        .route(
             "/saves/{id}/delete",
             post(routes::saves::delete_save_submit),
+        )
+        .route("/saves/{id}/vote", post(routes::social::vote_save_submit))
+        .route(
+            "/saves/{id}/comments",
+            post(routes::social::comment_save_submit),
+        )
+        .route(
+            "/saves/{id}/comments/{comment_id}/delete",
+            post(routes::social::delete_save_comment_submit),
         )
         .route(
             "/saves/{id}/share",
@@ -63,6 +88,10 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/media/images/{filename}", get(routes::media::serve_image))
         .route(
+            "/media/avatars/{filename}",
+            get(routes::media::serve_avatar),
+        )
+        .route(
             "/login",
             get(routes::auth::login_page).post(routes::auth::login_submit),
         )
@@ -70,10 +99,69 @@ pub fn build_router(state: AppState) -> Router {
             "/register",
             get(routes::auth::register_page).post(routes::auth::register_submit),
         )
+        .route(
+            "/forgot-password",
+            get(routes::auth::forgot_password_page).post(routes::auth::forgot_password_submit),
+        )
         .route("/logout", post(routes::auth::logout))
-        .route("/profile", get(routes::auth::profile_page))
+        .route("/profile", get(routes::auth::profile_redirect))
+        .route("/u/{username}", get(routes::social::public_profile_page))
+        .route(
+            "/u/{username}/vote",
+            post(routes::social::vote_profile_submit),
+        )
+        .route(
+            "/u/{username}/comments",
+            post(routes::social::comment_profile_submit),
+        )
+        .route(
+            "/u/{username}/comments/{comment_id}/delete",
+            post(routes::social::delete_profile_comment_submit),
+        )
+        .route("/settings", get(routes::settings::settings_page))
+        .route(
+            "/settings/profile",
+            post(routes::settings::update_profile_settings_submit),
+        )
+        .route(
+            "/settings/avatar/delete",
+            post(routes::settings::delete_avatar_submit),
+        )
+        .route(
+            "/settings/password",
+            post(routes::settings::change_password_submit),
+        )
+        .route(
+            "/settings/recovery-codes",
+            post(routes::settings::regenerate_recovery_codes_submit),
+        )
+        .route(
+            "/settings/sessions/revoke-others",
+            post(routes::settings::revoke_other_sessions_submit),
+        )
+        .route("/admin", get(routes::admin::admin_page))
+        .route(
+            "/admin/settings",
+            post(routes::admin::update_site_settings_submit),
+        )
+        .route(
+            "/admin/users/{id}/role",
+            post(routes::admin::update_user_role_submit),
+        )
+        .route(
+            "/admin/users/{id}/ban",
+            post(routes::admin::toggle_user_ban_submit),
+        )
+        .route(
+            "/admin/users/{id}/recovery-codes",
+            post(routes::admin::admin_reset_recovery_codes_submit),
+        )
         .merge(upload_routes)
         .nest_service("/static", ServeDir::new(static_dir))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            routes::setup::setup_redirect_middleware,
+        ))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             csrf_origin_middleware,
@@ -95,13 +183,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     fs::create_dir_all(config.saves_dir()).await?;
     fs::create_dir_all(config.images_dir()).await?;
+    fs::create_dir_all(config.avatars_dir()).await?;
 
     let pool = connect_with_retry(&config.database_url).await?;
     sqlx::migrate!().run(&pool).await?;
-    tracing::info!("database migrations applied");
+    let setup_done = db::settings::is_setup_completed(&pool).await?;
+    tracing::info!(setup_completed = setup_done, "database migrations applied");
 
     let bind_addr = config.bind_addr;
-    let state = AppState::new(pool.clone(), config);
+    let state = AppState::new(pool.clone(), config, setup_done);
 
     let cleanup_pool = pool.clone();
     let cleanup_handle = tokio::spawn(async move {

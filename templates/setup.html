@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-page setup-page">
+  <header class="form-header">
+    <h1>Configuração inicial do SaveHub</h1>
+    <p class="form-subtitle">Crie a conta <strong>Admin Master</strong> e ajuste as opções iniciais da instância. Esta tela é bloqueada permanentemente após a conclusão.</p>
+  </header>
+
+  {% if let Some(err) = error_message %}
+    <div class="alert alert-error" role="alert">{{ err }}</div>
+  {% endif %}
+
+  <form method="post" action="/setup" class="panel save-form">
+    <section class="settings-section">
+      <h2>Instância</h2>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="site_name">Nome da instância <span class="req">*</span></label>
+          <input id="site_name" name="site_name" type="text" required maxlength="60" value="{{ site_name }}">
+        </div>
+        <div class="field">
+          <label for="site_description">Subtítulo / descrição</label>
+          <input id="site_description" name="site_description" type="text" maxlength="240" value="{{ site_description }}">
+        </div>
+      </div>
+
+      <div class="checkbox-stack">
+        <label class="checkbox-row">
+          <input type="checkbox" name="allow_registration" checked>
+          <span>Permitir cadastro público de novos usuários</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" name="allow_comments" checked>
+          <span>Permitir comentários em saves e perfis</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="settings-section">
+      <h2>Conta Admin Master</h2>
+      <p class="field-hint">A conta Master não pode ser rebaixada ou banida por outros administradores e gerencia toda a instância.</p>
+
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="username">Usuário Master <span class="req">*</span></label>
+          <input id="username" name="username" type="text" required minlength="3" maxlength="32" value="{{ username }}" placeholder="ex.: admin_master" autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="email">E-mail <span class="req">*</span></label>
+          <input id="email" name="email" type="email" required maxlength="254" value="{{ email }}" placeholder="admin@exemplo.com" autocomplete="email">
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="password">Senha (mínimo 10 caracteres) <span class="req">*</span></label>
+          <input id="password" name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="password_confirm">Confirmar senha <span class="req">*</span></label>
+          <input id="password_confirm" name="password_confirm" type="password" required minlength="10" maxlength="128" autocomplete="new-password">
+        </div>
+      </div>
+    </section>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Concluir configuração</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

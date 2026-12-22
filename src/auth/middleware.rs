@@ -4,7 +4,6 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
-use chrono::{DateTime, Utc};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use uuid::Uuid;
 
@@ -19,12 +18,18 @@ pub struct CurrentUser {
     pub username: String,
     pub email: String,
     pub role: String,
-    pub created_at: DateTime<Utc>,
+    pub is_master: bool,
+    pub avatar_path: Option<String>,
+    pub bio: String,
+    pub show_email: bool,
+    pub show_join_date: bool,
+    pub show_saves: bool,
+    pub profile_public: bool,
 }
 
 impl CurrentUser {
     pub fn is_admin(&self) -> bool {
-        self.role == "admin"
+        self.role == "admin" || self.is_master
     }
 }
 
@@ -191,6 +196,18 @@ pub async fn security_headers_middleware(req: Request, next: Next) -> Response {
         header::HeaderValue::from_static(
             "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'",
         ),
+    );
+    headers.insert(
+        header::HeaderName::from_static("permissions-policy"),
+        header::HeaderValue::from_static("camera=(), microphone=(), geolocation=(), payment=()"),
+    );
+    headers.insert(
+        header::HeaderName::from_static("cross-origin-opener-policy"),
+        header::HeaderValue::from_static("same-origin"),
+    );
+    headers.insert(
+        header::HeaderName::from_static("cross-origin-resource-policy"),
+        header::HeaderValue::from_static("same-origin"),
     );
     resp
 }

@@ -128,6 +128,10 @@ impl Config {
     pub fn images_dir(&self) -> PathBuf {
         self.data_dir.join("images")
     }
+
+    pub fn avatars_dir(&self) -> PathBuf {
+        self.data_dir.join("avatars")
+    }
 }
 
 fn parse_bool_env(key: &str, default: bool) -> Result<bool, String> {

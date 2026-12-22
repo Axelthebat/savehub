@@ -106,7 +106,6 @@ pub struct UpdateSaveRecord<'a> {
     pub description: &'a str,
     pub description_format: &'a str,
     pub tags: &'a [String],
-    pub new_file: Option<(&'a str, &'a str, i64, &'a str)>,
     pub remove_image_ids: &'a [Uuid],
     pub add_image_paths: &'a [String],
     pub cover_image_id: Option<Uuid>,
@@ -122,12 +121,11 @@ pub struct SaveSearchParams<'a> {
 }
 
 pub struct DeletedSaveAssets {
-    pub file_path: String,
+    pub file_paths: Vec<String>,
     pub image_paths: Vec<String>,
 }
 
 pub struct UpdatedSaveCleanup {
-    pub old_file_path: Option<String>,
     pub removed_image_paths: Vec<String>,
 }
 
@@ -395,6 +393,26 @@ pub async fn create_save(pool: &PgPool, rec: &NewSaveRecord<'_>) -> Result<(), A
         .await?;
     }
 
+    // Automatically record initial version commit (v1.0)
+    sqlx::query(
+        r#"
+        INSERT INTO save_versions (
+            id, save_id, author_id, version_number, version_label, changelog,
+            file_path, original_filename, file_size, file_sha256
+        )
+        VALUES ($1, $2, $3, 1, 'v1.0', 'Versão inicial', $4, $5, $6, $7)
+        "#,
+    )
+    .bind(Uuid::new_v4())
+    .bind(rec.id)
+    .bind(rec.user_id)
+    .bind(rec.file_path)
+    .bind(rec.original_filename)
+    .bind(rec.file_size)
+    .bind(rec.file_sha256)
+    .execute(&mut *tx)
+    .await?;
+
     tx.commit().await?;
     Ok(())
 }
@@ -405,72 +423,28 @@ pub async fn update_save(
 ) -> Result<UpdatedSaveCleanup, AppError> {
     let mut tx = pool.begin().await?;
 
-    let old_file_path: Option<String> =
-        if let Some((file_path, orig_name, file_size, sha256)) = rec.new_file {
-            let prev: (String,) =
-                sqlx::query_as("SELECT file_path FROM saves WHERE id = $1 FOR UPDATE")
-                    .bind(rec.id)
-                    .fetch_one(&mut *tx)
-                    .await?;
-
-            sqlx::query(
-                r#"
-            UPDATE saves
-            SET title = $2,
-                game_name = $3,
-                platform = $4,
-                description = $5,
-                description_format = $6,
-                tags = $7,
-                file_path = $8,
-                original_filename = $9,
-                file_size = $10,
-                file_sha256 = $11,
-                updated_at = now()
-            WHERE id = $1
-            "#,
-            )
-            .bind(rec.id)
-            .bind(rec.title)
-            .bind(rec.game_name)
-            .bind(rec.platform)
-            .bind(rec.description)
-            .bind(rec.description_format)
-            .bind(rec.tags)
-            .bind(file_path)
-            .bind(orig_name)
-            .bind(file_size)
-            .bind(sha256)
-            .execute(&mut *tx)
-            .await?;
-
-            Some(prev.0)
-        } else {
-            sqlx::query(
-                r#"
-            UPDATE saves
-            SET title = $2,
-                game_name = $3,
-                platform = $4,
-                description = $5,
-                description_format = $6,
-                tags = $7,
-                updated_at = now()
-            WHERE id = $1
-            "#,
-            )
-            .bind(rec.id)
-            .bind(rec.title)
-            .bind(rec.game_name)
-            .bind(rec.platform)
-            .bind(rec.description)
-            .bind(rec.description_format)
-            .bind(rec.tags)
-            .execute(&mut *tx)
-            .await?;
-
-            None
-        };
+    sqlx::query(
+        r#"
+        UPDATE saves
+        SET title = $2,
+            game_name = $3,
+            platform = $4,
+            description = $5,
+            description_format = $6,
+            tags = $7,
+            updated_at = now()
+        WHERE id = $1
+        "#,
+    )
+    .bind(rec.id)
+    .bind(rec.title)
+    .bind(rec.game_name)
+    .bind(rec.platform)
+    .bind(rec.description)
+    .bind(rec.description_format)
+    .bind(rec.tags)
+    .execute(&mut *tx)
+    .await?;
 
     let mut removed_image_paths = Vec::new();
     if !rec.remove_image_ids.is_empty() {
@@ -538,7 +512,6 @@ pub async fn update_save(
 
     tx.commit().await?;
     Ok(UpdatedSaveCleanup {
-        old_file_path,
         removed_image_paths,
     })
 }
@@ -552,6 +525,12 @@ pub async fn delete_save(pool: &PgPool, id: Uuid) -> Result<Option<DeletedSaveAs
             .fetch_all(&mut *tx)
             .await?;
 
+    let version_files: Vec<(String,)> =
+        sqlx::query_as("SELECT DISTINCT file_path FROM save_versions WHERE save_id = $1")
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await?;
+
     let deleted: Option<(String,)> =
         sqlx::query_as("DELETE FROM saves WHERE id = $1 RETURNING file_path")
             .bind(id)
@@ -560,9 +539,17 @@ pub async fn delete_save(pool: &PgPool, id: Uuid) -> Result<Option<DeletedSaveAs
 
     tx.commit().await?;
 
-    Ok(deleted.map(|(file_path,)| DeletedSaveAssets {
-        file_path,
-        image_paths: image_rows.into_iter().map(|r| r.0).collect(),
+    Ok(deleted.map(|(file_path,)| {
+        let mut file_paths = vec![file_path];
+        for (vf,) in version_files {
+            if !file_paths.contains(&vf) {
+                file_paths.push(vf);
+            }
+        }
+        DeletedSaveAssets {
+            file_paths,
+            image_paths: image_rows.into_iter().map(|r| r.0).collect(),
+        }
     }))
 }
 
@@ -582,18 +569,4 @@ pub async fn find_save_for_download(
     .fetch_optional(pool)
     .await?;
     Ok(row)
-}
-
-pub async fn increment_downloads(pool: &PgPool, id: Uuid) -> Result<(), AppError> {
-    sqlx::query(
-        r#"
-        UPDATE saves
-        SET downloads_count = downloads_count + 1
-        WHERE id = $1
-        "#,
-    )
-    .bind(id)
-    .execute(pool)
-    .await?;
-    Ok(())
 }
