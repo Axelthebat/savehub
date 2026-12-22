@@ -75,7 +75,8 @@ def main():
         assert "Inter" in loaded_fonts and "Manrope" in loaded_fonts, f"Fonts loaded: {loaded_fonts}"
         print(f"[PASS] 2. Self-hosted variable fonts loaded: {loaded_fonts}")
 
-        # 3. Theme toggle persists across reload
+        # 3. Theme toggle persists across reload (navigate to / first so we don't re-POST /setup)
+        page.goto(BASE + "/", wait_until="networkidle")
         page.click(".theme-toggle-btn")
         assert page.evaluate("document.documentElement.dataset.theme") == "light"
         page.reload(wait_until="networkidle")
