@@ -1,0 +1,21 @@
+# Exemplo de rota dinâmica para Traefik bare-metal (file provider)
+# Copie para /etc/traefik/dynamic/routes-savehub.yml e ajuste domínio, porta e middlewares.
+# O SaveHub já aplica rate limit próprio em /login, /register, /saves/new e /saves/{id}/edit.
+
+http:
+  routers:
+    savehub:
+      rule: "Host(`saves.seu-dominio.com`)"
+      entryPoints:
+        - web
+      middlewares:
+        - security-headers
+        - botfilter
+        - crowdsec
+      service: savehub
+
+  services:
+    savehub:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:3099"

@@ -1,21 +1,7 @@
-# Override para teste/desenvolvimento local sem Traefik e sem HTTPS
+# Override para teste/desenvolvimento local sem HTTPS / sem Traefik
 # Uso: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 services:
   app:
-    ports:
-      - "127.0.0.1:${DEV_PORT:-3088}:3000"
     environment:
       COOKIE_SECURE: "false"
       TRUST_PROXY_HEADERS: "false"
-    networks:
-      - internal
-      - dev_net
-    labels:
-      - "traefik.enable=false"
-
-networks:
-  dev_net:
-    driver: bridge
-  traefik_proxy:
-    external: false
-    name: savehub_unused_traefik

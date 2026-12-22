@@ -1,6 +1,6 @@
 # SaveHub
 
-Hub *self-hosted* de saves de jogos feito em **Rust (Axum + Tokio)**, **Askama + HTMX** e **PostgreSQL 17** (`tsvector` + `GIN`), empacotado com **Docker Compose** atrás do **Traefik**.
+Hub *self-hosted* de saves de jogos feito em **Rust (Axum + Tokio)**, **Askama + HTMX** e **PostgreSQL 17** (`tsvector` + `GIN`), empacotado com **Docker Compose** atrás de **Traefik bare-metal** (file provider).
 
 ## Funcionalidades do MVP
 
@@ -18,40 +18,35 @@ Hub *self-hosted* de saves de jogos feito em **Rust (Axum + Tokio)**, **Askama +
 
 ```bash
 cp .env.example .env
-# Ajuste POSTGRES_PASSWORD no .env
+# Ajuste POSTGRES_PASSWORD (e HOST_PORT se 3099 estiver em uso)
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 
-A aplicação ficará acessível em `http://127.0.0.1:3088`.
+A aplicação ficará acessível em `http://127.0.0.1:3099`.
 
-## Subir em produção atrás do Traefik
+## Subir em produção atrás do Traefik bare-metal
 
-1. Descubra os parâmetros atuais do seu Traefik:
+O `docker-compose.yml` expõe apenas `127.0.0.1:${HOST_PORT:-3099}:3000` (o PostgreSQL permanece isolado na rede Docker interna `internal`, sem porta no host).
+
+1. Configure o `.env`:
 
 ```bash
-docker network ls
-docker inspect <container-do-traefik> --format '{{json .Args}}'
+cp .env.example .env
+# Defina uma POSTGRES_PASSWORD forte e confira HOST_PORT=3099, COOKIE_SECURE=true, TRUST_PROXY_HEADERS=true
 ```
 
-2. Preencha no `.env`:
-
-```env
-POSTGRES_PASSWORD=SENHA_FORTE_E_UNICA
-TRAEFIK_NETWORK=<nome-da-rede-do-traefik>
-DOMAIN=saves.seu-dominio.com
-TRAEFIK_ENTRYPOINT=websecure
-TRAEFIK_CERTRESOLVER=<nome-do-resolver>
-COOKIE_SECURE=true
-TRUST_PROXY_HEADERS=true
-```
-
-3. Suba a stack:
+2. Suba a stack:
 
 ```bash
 docker compose up -d --build
 ```
 
-> **Dica:** se seu Traefik tiver middleware global de limite de corpo de requisição menor que `MAX_SAVE_SIZE_MB`, aumente o limite no Traefik para permitir saves grandes.
+3. Crie a rota dinâmica no Traefik bare-metal usando [deploy/traefik-savehub.yml.example](deploy/traefik-savehub.yml.example) como base (por exemplo em `/etc/traefik/dynamic/routes-savehub.yml`), ajustando `Host(...)`, `entryPoints`, `middlewares` e a porta `HOST_PORT`.
+
+> **Dicas:**
+> - O Traefik bare-metal com `watch: true` recarrega a rota automaticamente.
+> - Se o seu Traefik estiver atrás do Cloudflare Tunnel com TLS terminado na borda, mantenha `entryPoints: [web]` e `COOKIE_SECURE=true`.
+> - Evite `rate-global` muito restritivo nesta rota (a galeria pode carregar várias screenshots simultâneas); o app já aplica rate limit próprio em login, cadastro, upload e edição.
 
 ## Promover um usuário para admin
 
@@ -62,4 +57,4 @@ docker exec -it savehub-db psql -U savehub -d savehub \
 
 ## Variáveis de ambiente
 
-Veja [.env.example](.env.example) para todas as opções (`DATA_DIR`, `MAX_SAVE_SIZE_MB`, `MAX_IMAGE_SIZE_MB`, `MAX_IMAGES_PER_SAVE`, `SESSION_TTL_DAYS`, `ALLOW_REGISTRATION`, etc.).
+Veja [.env.example](.env.example) para todas as opções (`HOST_PORT`, `DATA_DIR`, `MAX_SAVE_SIZE_MB`, `MAX_IMAGE_SIZE_MB`, `MAX_IMAGES_PER_SAVE`, `SESSION_TTL_DAYS`, `ALLOW_REGISTRATION`, `COOKIE_SECURE`, `TRUST_PROXY_HEADERS`).
