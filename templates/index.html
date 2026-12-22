@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="catalog-hero" aria-labelledby="catalog-heading">
+  <div class="hero-copy">
+    <h1 id="catalog-heading">Biblioteca de Saves</h1>
+    <p class="hero-subtitle">Busque, filtre e baixe saves da comunidade com hash SHA-256 verificado.</p>
+  </div>
+  <div class="hero-stats" aria-label="Estatísticas do catálogo">
+    <div class="stat-pill">
+      <span class="stat-value">{{ total_saves_all }}</span>
+      <span class="stat-label">saves</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-value">{{ total_downloads_all }}</span>
+      <span class="stat-label">downloads</span>
+    </div>
+  </div>
+</section>
+
+<form
+  id="catalog-filters"
+  class="filter-panel"
+  method="get"
+  action="/"
+  hx-get="/"
+  hx-target="#save-grid-container"
+  hx-swap="outerHTML"
+  hx-push-url="true"
+  hx-trigger="submit, change from:select, input changed delay:350ms from:#search-q, search from:#search-q"
+>
+  <div class="search-row">
+    <div class="search-field">
+      <label for="search-q" class="sr-only">Buscar por jogo, título ou descrição</label>
+      <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input
+        id="search-q"
+        type="search"
+        name="q"
+        value="{{ grid.query }}"
+        placeholder="Buscar por jogo, título ou descrição…"
+        autocomplete="off"
+      >
+    </div>
+
+    <div class="filter-select-wrap">
+      <label for="filter-platform" class="sr-only">Filtrar por plataforma</label>
+      <select id="filter-platform" name="platform">
+        <option value="">Todas as plataformas</option>
+        {% for opt in all_platform_options %}
+          <option value="{{ opt }}"{% if grid.platform == *opt %} selected{% endif %}>{{ opt }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="filter-select-wrap">
+      <label for="filter-sort" class="sr-only">Ordenar resultados</label>
+      <select id="filter-sort" name="sort">
+        <option value="recent"{% if grid.sort == "recent" %} selected{% endif %}>Mais recentes</option>
+        <option value="downloads"{% if grid.sort == "downloads" %} selected{% endif %}>Mais baixados</option>
+        <option value="relevance"{% if grid.sort == "relevance" %} selected{% endif %}>Relevância</option>
+      </select>
+    </div>
+
+    <button type="submit" class="btn btn-secondary">Buscar</button>
+  </div>
+
+  {% if !grid.active_tags.is_empty() %}
+    <input type="hidden" name="tag" value="{{ grid.active_tags.join(",") }}">
+  {% endif %}
+
+  {% if !platforms.is_empty() || !popular_tags.is_empty() %}
+    <div class="chip-bars">
+      {% if !platforms.is_empty() %}
+        <div class="chip-group" aria-label="Plataformas com saves">
+          <span class="chip-label">Plataformas</span>
+          {% for p in platforms %}
+            <a class="chip{% if p.active %} chip-active{% endif %}" href="{{ p.url }}">{{ p.value }} <span class="chip-count">{{ p.count }}</span></a>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if !popular_tags.is_empty() %}
+        <div class="chip-group" aria-label="Tags populares">
+          <span class="chip-label">Tags</span>
+          {% for t in popular_tags %}
+            <a class="chip chip-tag{% if t.active %} chip-active{% endif %}" href="{{ t.toggle_url }}">#{{ t.value }} <span class="chip-count">{{ t.count }}</span></a>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</form>
+
+{% include "partials/save_grid.html" %}
+{% endblock %}

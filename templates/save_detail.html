@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Caminho de navegação">
+  <a href="/">Catálogo</a>
+  <span aria-hidden="true">/</span>
+  <a href="{{ save.platform_url }}">{{ save.platform }}</a>
+  <span aria-hidden="true">/</span>
+  <span aria-current="page">{{ save.game_name }}</span>
+</nav>
+
+{% if let Some(banner) = status_banner %}
+  <div class="alert alert-success" role="status">{{ banner }}</div>
+{% endif %}
+
+<div class="detail-layout">
+  <div class="detail-main">
+    <header class="detail-header">
+      <div class="detail-badges">
+        <span class="badge badge-platform">{{ save.platform }}</span>
+        {% for tag in save.tags %}
+          <a class="badge badge-tag" href="{{ tag.url }}">#{{ tag.label }}</a>
+        {% endfor %}
+      </div>
+      <p class="detail-game">{{ save.game_name }}</p>
+      <h1 class="detail-title">{{ save.title }}</h1>
+      <p class="detail-byline">
+        Publicado por <strong>{{ save.author_username }}</strong>
+        em <time>{{ save.created_at_human }}</time>
+        {% if save.is_updated %}
+          · atualizado em <time>{{ save.updated_at_human }}</time>
+        {% endif %}
+      </p>
+    </header>
+
+    {% if !save.images.is_empty() %}
+      <section class="gallery" aria-label="Screenshots do save">
+        <div class="gallery-stage">
+          {% for img in save.images %}
+            {% if loop.first %}
+              <img id="gallery-main-image" src="{{ img.url }}" alt="Screenshot principal de {{ save.title }}" decoding="async">
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% if save.images.len() > 1 %}
+          <div class="gallery-thumbs" role="group" aria-label="Miniaturas">
+            {% for img in save.images %}
+              <button
+                type="button"
+                class="gallery-thumb-btn{% if loop.first %} active{% endif %}"
+                data-gallery-src="{{ img.url }}"
+                aria-label="Ver screenshot {{ loop.index }}"
+              >
+                <img src="{{ img.url }}" alt="" loading="lazy">
+              </button>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    <section class="panel description-panel" aria-labelledby="desc-heading">
+      <div class="panel-header-row">
+        <h2 id="desc-heading">Descrição e instruções</h2>
+        <span class="badge badge-muted">
+          {% if save.is_markdown %}Markdown{% else %}Texto simples{% endif %}
+        </span>
+      </div>
+
+      {% if save.is_markdown %}
+        <div class="markdown-body">{{ save.description_html|safe }}</div>
+      {% else %}
+        <div class="plain-body">{{ save.description_raw }}</div>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="detail-sidebar" aria-label="Arquivo e metadados">
+    <section class="panel download-panel">
+      <a class="btn btn-download btn-block" href="/saves/{{ save.id }}/download">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        Baixar save
+      </a>
+
+      <dl class="meta-list">
+        <div class="meta-row">
+          <dt>Arquivo</dt>
+          <dd class="mono break-all">{{ save.original_filename }}</dd>
+        </div>
+        <div class="meta-row">
+          <dt>Tamanho</dt>
+          <dd class="mono">{{ save.file_size_human }}</dd>
+        </div>
+        <div class="meta-row">
+          <dt>Downloads</dt>
+          <dd class="mono">{{ save.downloads_count }}</dd>
+        </div>
+        <div class="meta-row">
+          <dt>Autor</dt>
+          <dd>{{ save.author_username }}</dd>
+        </div>
+        <div class="meta-row">
+          <dt>Plataforma</dt>
+          <dd>{{ save.platform }}</dd>
+        </div>
+        <div class="meta-row meta-row-stack">
+          <dt>SHA-256</dt>
+          <dd>
+            <code id="save-sha256" class="hash-box">{{ save.file_sha256 }}</code>
+            <button type="button" class="btn btn-secondary btn-xs" data-copy-target="save-sha256">Copiar hash</button>
+            <span id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></span>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    {% if can_manage %}
+      <section class="panel manage-panel" aria-label="Gerenciar publicação">
+        <h2>Gerenciar save</h2>
+        <div class="manage-actions">
+          <a class="btn btn-secondary btn-block" href="/saves/{{ save.id }}/edit">Editar save</a>
+          <form method="post" action="/saves/{{ save.id }}/delete" data-confirm="Excluir este save e todas as imagens permanentemente?">
+            <button type="submit" class="btn btn-danger btn-block">Excluir save</button>
+          </form>
+        </div>
+      </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

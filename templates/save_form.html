@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-page">
+  <header class="form-header">
+    <h1>{% if is_edit %}Editar save{% else %}Publicar novo save{% endif %}</h1>
+    <p class="form-subtitle">
+      {% if is_edit %}
+        Atualize os metadados, gerencie screenshots ou envie uma nova versão do arquivo.
+      {% else %}
+        Envie o arquivo compactado (ou .sav) e adicione instruções de onde colar o save.
+      {% endif %}
+    </p>
+  </header>
+
+  {% if let Some(err) = error_message %}
+    <div class="alert alert-error" role="alert">{{ err }}</div>
+  {% endif %}
+
+  <form class="panel save-form" method="post" action="{{ action_url }}" enctype="multipart/form-data">
+    <div class="form-grid-2">
+      <div class="field">
+        <label for="save-title">Título <span class="req">*</span></label>
+        <input
+          id="save-title"
+          name="title"
+          type="text"
+          maxlength="140"
+          required
+          value="{{ save_title }}"
+          placeholder="Ex.: 100% Completo — Pré-DLC"
+        >
+      </div>
+
+      <div class="field">
+        <label for="game-name">Nome do jogo <span class="req">*</span></label>
+        <input
+          id="game-name"
+          name="game_name"
+          type="text"
+          maxlength="120"
+          required
+          value="{{ game_name }}"
+          placeholder="Ex.: Elden Ring"
+        >
+      </div>
+    </div>
+
+    <div class="form-grid-2">
+      <div class="field">
+        <label for="platform">Plataforma / Loja <span class="req">*</span></label>
+        <select id="platform" name="platform" required>
+          {% for opt in platform_options %}
+            <option value="{{ opt }}"{% if platform == *opt %} selected{% endif %}>{{ opt }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="tags">Tags (separadas por vírgula)</label>
+        <input
+          id="tags"
+          name="tags"
+          type="text"
+          maxlength="320"
+          value="{{ tags_csv }}"
+          placeholder="Ex.: 100%, ng+, vanilla, pre-dlc"
+        >
+        <span class="field-hint">Até 10 tags, normalizadas automaticamente em minúsculas.</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-label-row">
+        <label for="description">Descrição e caminho do save <span class="req">*</span></label>
+        <div class="format-toggle" role="radiogroup" aria-label="Formato da descrição">
+          <label class="radio-pill">
+            <input type="radio" name="description_format" value="markdown"{% if description_format != "plain" %} checked{% endif %}>
+            <span>Markdown</span>
+          </label>
+          <label class="radio-pill">
+            <input type="radio" name="description_format" value="plain"{% if description_format == "plain" %} checked{% endif %}>
+            <span>Texto simples</span>
+          </label>
+        </div>
+      </div>
+      <textarea
+        id="description"
+        name="description"
+        rows="9"
+        required
+        maxlength="20000"
+        placeholder="Descreva o progresso do save, versão do jogo, DLCs e onde colar os arquivos…"
+      >{{ description }}</textarea>
+      <span class="field-hint">Em Markdown você pode usar títulos, listas, tabelas e blocos de código (HTML inseguro é sanitizado). Em Texto simples, as quebras de linha são preservadas exatamente como digitadas.</span>
+    </div>
+
+    <div class="field">
+      <label for="save-file">
+        Arquivo do save {% if !is_edit %}<span class="req">*</span>{% endif %}
+      </label>
+      {% if let Some(existing_name) = existing_filename %}
+        <p class="field-hint">Arquivo atual: <code class="mono">{{ existing_name }}</code> — envie um novo apenas se quiser substituir.</p>
+      {% endif %}
+      <div class="file-drop">
+        <input
+          id="save-file"
+          name="save_file"
+          type="file"
+          {% if !is_edit %}required{% endif %}
+          accept=".zip,.7z,.rar,.tar,.gz,.tgz,.xz,.zst,.bz2,.sav,.save,.bin,.dat,.sl2,.bak,.gci,.psv,.mcr,.mcd,.srm,.ess,.fos,.sv,.bks,.savegame,.dsv,.xml,.json,.psu,.cbs,.max,.sps,.xps,.sfo,.pfd,.vmp,.raw"
+        >
+        <span id="save-file-info" class="file-info">Formatos aceitos: .zip, .7z, .rar, .tar.gz, .sav, .sl2, .srm e similares (máx. {{ max_save_mb }} MB).</span>
+      </div>
+    </div>
+
+    {% if is_edit && !existing_images.is_empty() %}
+      <fieldset class="field existing-images-fieldset">
+        <legend>Screenshots atuais (marque para remover)</legend>
+        <div class="existing-images-grid">
+          {% for img in existing_images %}
+            <label class="existing-image-item">
+              <img src="{{ img.url }}" alt="Screenshot existente {{ loop.index }}" loading="lazy">
+              <span class="remove-check">
+                <input type="checkbox" name="remove_images" value="{{ img.id }}">
+                Remover
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+    {% endif %}
+
+    <div class="field">
+      <label for="images">
+        {% if is_edit %}Adicionar screenshots{% else %}Screenshots / Imagens{% endif %}
+      </label>
+      <div class="file-drop">
+        <input
+          id="images"
+          name="images"
+          type="file"
+          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+          multiple
+        >
+        <span id="images-info" class="file-info">Até {{ max_images_per_save }} imagens (.png, .jpg ou .webp, máx. {{ max_image_mb }} MB cada). A primeira vira capa.</span>
+      </div>
+      <div id="images-preview" class="images-preview" aria-live="polite"></div>
+    </div>
+
+    <div class="form-actions">
+      <a class="btn btn-secondary" href="{{ cancel_url }}">Cancelar</a>
+      <button type="submit" class="btn btn-primary">
+        {% if is_edit %}Salvar alterações{% else %}Publicar save{% endif %}
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

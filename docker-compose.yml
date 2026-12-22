@@ -1,0 +1,75 @@
+services:
+  app:
+    build: .
+    container_name: savehub-app
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-savehub}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-savehub}
+      DATA_DIR: /data
+      BIND_ADDR: 0.0.0.0:3000
+    volumes:
+      - savehub_data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - internal
+      - traefik_proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-traefik}"
+      - "traefik.http.routers.savehub.rule=Host(`${DOMAIN:-saves.seu-dominio.com}`)"
+      - "traefik.http.routers.savehub.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.savehub.tls=true"
+      - "traefik.http.routers.savehub.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
+      - "traefik.http.routers.savehub.middlewares=savehub-headers"
+      - "traefik.http.services.savehub.loadbalancer.server.port=3000"
+      - "traefik.http.middlewares.savehub-headers.headers.stsSeconds=31536000"
+      - "traefik.http.middlewares.savehub-headers.headers.stsIncludeSubdomains=true"
+      - "traefik.http.middlewares.savehub-headers.headers.contentTypeNosniff=true"
+      - "traefik.http.middlewares.savehub-headers.headers.frameDeny=true"
+      - "traefik.http.middlewares.savehub-headers.headers.referrerPolicy=strict-origin-when-cross-origin"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  db:
+    image: postgres:17-alpine
+    container_name: savehub-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-savehub}
+      POSTGRES_USER: ${POSTGRES_USER:-savehub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - savehub_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-savehub} -d ${POSTGRES_DB:-savehub}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  savehub_data:
+  savehub_pgdata:
+
+networks:
+  internal:
+    internal: true
+  traefik_proxy:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik}

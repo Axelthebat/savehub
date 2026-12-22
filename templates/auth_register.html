@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <section class="panel auth-card" aria-labelledby="register-heading">
+    <h1 id="register-heading">Criar conta</h1>
+    <p class="auth-subtitle">Crie seu perfil para enviar saves e screenshots para a biblioteca.</p>
+
+    {% if let Some(err) = error_message %}
+      <div class="alert alert-error" role="alert">{{ err }}</div>
+    {% endif %}
+
+    <form method="post" action="/register" class="auth-form">
+      <div class="field">
+        <label for="username">Nome de usuário</label>
+        <input id="username" name="username" type="text" required minlength="3" maxlength="32" autocomplete="username" value="{{ username }}" placeholder="ex.: axel_br">
+        <span class="field-hint">3 a 32 caracteres: letras, números, “-” e “_”.</span>
+      </div>
+
+      <div class="field">
+        <label for="email">E-mail</label>
+        <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" value="{{ email }}" placeholder="voce@exemplo.com">
+      </div>
+
+      <div class="field">
+        <label for="password">Senha</label>
+        <input id="password" name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+        <span class="field-hint">Mínimo de 8 caracteres.</span>
+      </div>
+
+      <div class="field">
+        <label for="password_confirm">Confirmar senha</label>
+        <input id="password_confirm" name="password_confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">Criar conta</button>
+    </form>
+
+    <p class="auth-footer">Já possui conta? <a href="/login">Entrar</a></p>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,173 @@
+mod auth;
+mod config;
+mod db;
+mod error;
+mod markdown;
+mod routes;
+mod state;
+mod templates;
+mod uploads;
+
+use std::net::SocketAddr;
+use std::time::Duration;
+
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
+use axum::middleware;
+use axum::routing::{get, post};
+use sqlx::postgres::PgPoolOptions;
+use tokio::fs;
+use tower_http::services::ServeDir;
+use tower_http::trace::TraceLayer;
+use tracing_subscriber::EnvFilter;
+
+use crate::auth::middleware::{csrf_origin_middleware, security_headers_middleware};
+use crate::config::Config;
+use crate::state::AppState;
+
+pub fn build_router(state: AppState) -> Router {
+    let static_dir = state.config.static_dir.clone();
+
+    let upload_routes = Router::new()
+        .route(
+            "/saves/new",
+            get(routes::saves::new_save_page).post(routes::saves::create_save_submit),
+        )
+        .route(
+            "/saves/{id}/edit",
+            get(routes::saves::edit_save_page).post(routes::saves::edit_save_submit),
+        )
+        .layer(DefaultBodyLimit::disable());
+
+    Router::new()
+        .route("/health", get(routes::health::health_check))
+        .route("/", get(routes::pages::catalog_page))
+        .route("/saves/{id}", get(routes::pages::save_detail_page))
+        .route("/saves/{id}/download", get(routes::saves::download_save))
+        .route(
+            "/saves/{id}/delete",
+            post(routes::saves::delete_save_submit),
+        )
+        .route("/media/images/{filename}", get(routes::media::serve_image))
+        .route(
+            "/login",
+            get(routes::auth::login_page).post(routes::auth::login_submit),
+        )
+        .route(
+            "/register",
+            get(routes::auth::register_page).post(routes::auth::register_submit),
+        )
+        .route("/logout", post(routes::auth::logout))
+        .route("/profile", get(routes::auth::profile_page))
+        .merge(upload_routes)
+        .nest_service("/static", ServeDir::new(static_dir))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            csrf_origin_middleware,
+        ))
+        .layer(middleware::from_fn(security_headers_middleware))
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    dotenvy::dotenv().ok();
+
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("savehub=info,tower_http=info"));
+    tracing_subscriber::fmt().with_env_filter(filter).init();
+
+    let config = Config::from_env().map_err(|e| format!("configuration error: {e}"))?;
+
+    fs::create_dir_all(config.saves_dir()).await?;
+    fs::create_dir_all(config.images_dir()).await?;
+
+    let pool = connect_with_retry(&config.database_url).await?;
+    sqlx::migrate!().run(&pool).await?;
+    tracing::info!("database migrations applied");
+
+    let bind_addr = config.bind_addr;
+    let state = AppState::new(pool.clone(), config);
+
+    let cleanup_pool = pool.clone();
+    let cleanup_handle = tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(3600));
+        loop {
+            interval.tick().await;
+            match db::sessions::delete_expired_sessions(&cleanup_pool).await {
+                Ok(count) if count > 0 => {
+                    tracing::info!(removed = count, "purged expired sessions");
+                }
+                Ok(_) => {}
+                Err(err) => {
+                    tracing::warn!(error = %err, "failed to purge expired sessions");
+                }
+            }
+        }
+    });
+
+    let app = build_router(state);
+    let listener = tokio::net::TcpListener::bind(bind_addr).await?;
+    tracing::info!(%bind_addr, "SaveHub server listening");
+
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
+
+    cleanup_handle.abort();
+    pool.close().await;
+    tracing::info!("SaveHub server stopped cleanly");
+    Ok(())
+}
+
+async fn connect_with_retry(database_url: &str) -> Result<sqlx::PgPool, sqlx::Error> {
+    let mut attempts = 0u32;
+    loop {
+        attempts += 1;
+        match PgPoolOptions::new()
+            .max_connections(15)
+            .acquire_timeout(Duration::from_secs(5))
+            .connect(database_url)
+            .await
+        {
+            Ok(pool) => return Ok(pool),
+            Err(err) if attempts < 10 => {
+                tracing::warn!(
+                    attempt = attempts,
+                    error = %err,
+                    "database not ready yet, retrying in 1s"
+                );
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+            Err(err) => return Err(err),
+        }
+    }
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        tokio::signal::ctrl_c()
+            .await
+            .expect("failed to install Ctrl+C handler");
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("failed to install SIGTERM handler")
+            .recv()
+            .await;
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        () = ctrl_c => {},
+        () = terminate => {},
+    }
+}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <section class="panel auth-card" aria-labelledby="login-heading">
+    <h1 id="login-heading">Entrar no SaveHub</h1>
+    <p class="auth-subtitle">Acesse sua conta para publicar e gerenciar seus saves.</p>
+
+    {% if let Some(err) = error_message %}
+      <div class="alert alert-error" role="alert">{{ err }}</div>
+    {% endif %}
+
+    <form method="post" action="/login" class="auth-form">
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <div class="field">
+        <label for="identifier">Usuário ou e-mail</label>
+        <input id="identifier" name="identifier" type="text" required autocomplete="username" value="{{ identifier }}">
+      </div>
+
+      <div class="field">
+        <label for="password">Senha</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" maxlength="128">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+    </form>
+
+    {% if allow_registration %}
+      <p class="auth-footer">Ainda não tem conta? <a href="/register">Criar conta</a></p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
