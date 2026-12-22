@@ -26,6 +26,7 @@ def main():
 
         console_errors = []
         page_errors = []
+        unexpected_404s = []
 
         def on_console(msg):
             if msg.type != "error":
@@ -35,7 +36,12 @@ def main():
                 return
             console_errors.append(msg.text)
 
+        def on_response(resp):
+            if resp.status == 404:
+                unexpected_404s.append(resp.url)
+
         page.on("console", on_console)
+        page.on("response", on_response)
         page.on("pageerror", lambda err: page_errors.append(str(err)))
 
         # 1. Fresh instance redirects / -> /setup + banned username rejected
@@ -138,6 +144,7 @@ def main():
         print("[PASS] 9. /admin renders moderation panel & audit log")
 
         # 10. Zero console errors (CSP, JS, 404) and zero page errors
+        assert not unexpected_404s, f"Unexpected 404 URLs: {unexpected_404s}"
         assert not page_errors, f"Page errors: {page_errors}"
         assert not console_errors, f"Console errors: {console_errors}"
         print("[PASS] 10. Zero console errors, zero CSP violations, zero page errors")

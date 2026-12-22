@@ -44,7 +44,7 @@
       <div class="form-grid-2">
         <div class="field">
           <label for="username">Usuário Master <span class="req">*</span></label>
-          <input id="username" name="username" type="text" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" value="{{ username }}" placeholder="ex.: admin_master" autocomplete="username" aria-describedby="username-hint">
+          <input id="username" name="username" type="text" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_\-]{3,32}" value="{{ username }}" placeholder="ex.: admin_master" autocomplete="username" aria-describedby="username-hint">
           <span id="username-hint" class="field-hint">3 a 32 caracteres: letras, números, “-” e “_”.</span>
         </div>
         <div class="field">
