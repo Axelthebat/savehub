@@ -80,15 +80,15 @@ def main():
 
         # 4. Upload save with Enter-to-add tag chip (must NOT submit prematurely)
         page.goto(BASE + "/saves/new", wait_until="networkidle")
-        page.fill("#game_name", "Elden Ring")
-        page.fill("#title", "Build Mago 100%")
+        page.fill("#game-name", "Elden Ring")
+        page.fill("#save-title", "Build Mago 100%")
         page.fill("#tags-input", "magia")
         page.press("#tags-input", "Enter")
         assert "/saves/new" in page.url, "Enter in tags input must not submit form!"
-        assert "magia" in page.locator("#tags-chips").inner_text().lower()
+        assert "magia" in page.locator("#tag-editor-chips").inner_text().lower()
         page.fill("#description", "# Instalacao\n\nCole `ER0000.sl2` na pasta do jogo.")
         page.set_input_files("#save-file", zip_path)
-        page.click('button[type="submit"]')
+        page.click('form[data-upload-progress] button[type="submit"]')
         page.wait_for_url(re.compile(r"/saves/[0-9a-f-]+"))
         save_url = page.url
         print("[PASS] 4. Tag chip Enter handler + XHR upload flow")
