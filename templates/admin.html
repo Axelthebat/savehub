@@ -33,6 +33,18 @@
           <input type="checkbox" name="allow_comments"{% if site_allow_comments %} checked{% endif %}>
           <span>Permitir comentários em saves e perfis</span>
         </label>
+        <label class="checkbox-row">
+          <input type="checkbox" name="profanity_filter_enabled"{% if site_profanity_filter_enabled %} checked{% endif %}>
+          <span>Ativar filtro de palavras proibidas (usuários, comentários, saves, versões e bio)</span>
+        </label>
+      </div>
+      <div class="field">
+        <div class="field-label-row">
+          <label for="blocked_words">Palavras e expressões proibidas</label>
+          <span class="field-hint tabular">{{ blocked_words_count }} {% if blocked_words_count == 1 %}termo{% else %}termos{% endif %}</span>
+        </div>
+        <textarea id="blocked_words" name="blocked_words" rows="6" maxlength="20000" aria-describedby="blocked-words-hint" placeholder="Uma palavra ou expressão por linha (ou separada por vírgula)">{{ site_blocked_words }}</textarea>
+        <p id="blocked-words-hint" class="field-hint">Um termo por linha ou separado por vírgula. Ignora maiúsculas, acentos, letras repetidas, espaços entre letras e substituições simples (0→o, 1→i, 3→e, 4→a, 5→s, 7→t, @→a, $→s).</p>
       </div>
       <div>
         <button type="submit" class="btn btn-primary btn-sm">Salvar configurações</button>

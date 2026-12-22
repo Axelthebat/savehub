@@ -11,6 +11,7 @@ use crate::auth::middleware::AuthUser;
 use crate::auth::{extract_session_cookie, hash_password, hash_session_token, verify_password};
 use crate::db::{recovery, sessions, settings, users};
 use crate::error::AppError;
+use crate::moderation;
 use crate::state::{AppState, extract_client_ip};
 use crate::templates::{NavState, RecoveryCodesTemplate, SettingsTemplate, avatar_url_from_opt};
 use crate::uploads::{
@@ -113,6 +114,24 @@ pub async fn update_profile_settings_submit(
         return Err(AppError::BadRequest(
             "A biografia deve ter no máximo 1.000 caracteres.".to_string(),
         ));
+    }
+    let site = settings::get_settings(&state.pool).await?;
+    if moderation::contains_blocked_word_text(
+        bio,
+        site.profanity_filter_enabled,
+        &site.blocked_words,
+    ) {
+        settings::log_audit(
+            &state.pool,
+            Some(user.id),
+            "moderation.blocked",
+            "profile.bio",
+            "termo bloqueado pelo filtro",
+        )
+        .await;
+        return Err(AppError::BadRequest(moderation::blocked_field_message(
+            "Biografia",
+        )));
     }
 
     let params = users::ProfileSettingsUpdate {

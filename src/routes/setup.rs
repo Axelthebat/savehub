@@ -14,6 +14,7 @@ use crate::auth::{
 };
 use crate::db::{recovery, sessions, settings};
 use crate::error::AppError;
+use crate::moderation;
 use crate::state::{AppState, extract_client_ip};
 use crate::templates::{NavState, RecoveryCodesTemplate, SetupTemplate};
 
@@ -126,12 +127,32 @@ pub async fn setup_submit(
     let allow_registration = form.allow_registration.is_some();
     let allow_comments = form.allow_comments.is_some();
 
+    let current_site = settings::get_settings(&state.pool).await?;
+
     let err_msg = if site_name.is_empty() || site_name.chars().count() > 60 {
         Some("O nome da instância deve ter entre 1 e 60 caracteres.".to_string())
     } else if site_description.chars().count() > 240 {
         Some("A descrição deve ter no máximo 240 caracteres.".to_string())
     } else if let Err(msg) = validate_username(&username) {
         Some(msg)
+    } else if moderation::contains_blocked_word_identifier(
+        &username,
+        current_site.profanity_filter_enabled,
+        &current_site.blocked_words,
+    ) {
+        Some(moderation::blocked_field_message("Usuário"))
+    } else if moderation::contains_blocked_word_text(
+        &site_name,
+        current_site.profanity_filter_enabled,
+        &current_site.blocked_words,
+    ) {
+        Some(moderation::blocked_field_message("Nome da instância"))
+    } else if moderation::contains_blocked_word_text(
+        &site_description,
+        current_site.profanity_filter_enabled,
+        &current_site.blocked_words,
+    ) {
+        Some(moderation::blocked_field_message("Descrição"))
     } else if let Err(msg) = validate_email(&email) {
         Some(msg)
     } else if form.password.len() < 10 {

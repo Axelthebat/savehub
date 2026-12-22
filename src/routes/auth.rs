@@ -15,6 +15,7 @@ use crate::auth::{
 };
 use crate::db::{recovery, sessions, settings, users};
 use crate::error::AppError;
+use crate::moderation;
 use crate::state::{AppState, extract_client_ip};
 use crate::templates::{
     ForgotPasswordTemplate, LoginTemplate, NavState, RecoveryCodesTemplate, RegisterTemplate,
@@ -277,6 +278,27 @@ pub async fn register_submit(
             site.allow_registration,
             StatusCode::BAD_REQUEST,
             &msg,
+            username,
+            email,
+        );
+    }
+    if moderation::contains_blocked_word_identifier(
+        &username,
+        site.profanity_filter_enabled,
+        &site.blocked_words,
+    ) {
+        settings::log_audit(
+            &state.pool,
+            None,
+            "moderation.blocked",
+            "register.username",
+            "termo bloqueado pelo filtro",
+        )
+        .await;
+        return render_register_error(
+            site.allow_registration,
+            StatusCode::BAD_REQUEST,
+            &moderation::blocked_field_message("Usuário"),
             username,
             email,
         );

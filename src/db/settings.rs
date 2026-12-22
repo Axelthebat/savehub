@@ -10,6 +10,8 @@ pub struct SiteSettings {
     pub site_description: String,
     pub allow_registration: bool,
     pub allow_comments: bool,
+    pub profanity_filter_enabled: bool,
+    pub blocked_words: String,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -24,7 +26,8 @@ pub struct AuditLogRow {
 pub async fn get_settings(pool: &PgPool) -> Result<SiteSettings, AppError> {
     let row = sqlx::query_as::<_, SiteSettings>(
         r#"
-        SELECT site_name, site_description, allow_registration, allow_comments
+        SELECT site_name, site_description, allow_registration, allow_comments,
+               profanity_filter_enabled, blocked_words
         FROM site_settings
         WHERE id = 1
         "#,
@@ -113,13 +116,16 @@ pub async fn complete_setup(pool: &PgPool, p: &SetupParams<'_>) -> Result<Option
     Ok(Some(user_id))
 }
 
-pub async fn update_settings(
-    pool: &PgPool,
-    site_name: &str,
-    site_description: &str,
-    allow_registration: bool,
-    allow_comments: bool,
-) -> Result<(), AppError> {
+pub struct SiteSettingsUpdate<'a> {
+    pub site_name: &'a str,
+    pub site_description: &'a str,
+    pub allow_registration: bool,
+    pub allow_comments: bool,
+    pub profanity_filter_enabled: bool,
+    pub blocked_words: &'a str,
+}
+
+pub async fn update_settings(pool: &PgPool, p: &SiteSettingsUpdate<'_>) -> Result<(), AppError> {
     sqlx::query(
         r#"
         UPDATE site_settings
@@ -127,14 +133,18 @@ pub async fn update_settings(
             site_description = $2,
             allow_registration = $3,
             allow_comments = $4,
+            profanity_filter_enabled = $5,
+            blocked_words = $6,
             updated_at = now()
         WHERE id = 1
         "#,
     )
-    .bind(site_name)
-    .bind(site_description)
-    .bind(allow_registration)
-    .bind(allow_comments)
+    .bind(p.site_name)
+    .bind(p.site_description)
+    .bind(p.allow_registration)
+    .bind(p.allow_comments)
+    .bind(p.profanity_filter_enabled)
+    .bind(p.blocked_words)
     .execute(pool)
     .await?;
     Ok(())

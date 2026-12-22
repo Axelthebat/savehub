@@ -3,6 +3,7 @@ mod config;
 mod db;
 mod error;
 mod markdown;
+mod moderation;
 mod routes;
 mod state;
 mod templates;

@@ -17,6 +17,7 @@ use crate::db::saves::{self, NewSaveRecord, UpdateSaveRecord};
 use crate::db::{settings, versions};
 use crate::error::AppError;
 use crate::markdown::DescriptionFormat;
+use crate::moderation;
 use crate::state::{AppState, extract_client_ip};
 use crate::templates::{
     NavState, SaveFormTemplate, SaveImageView, image_views_from_rows, merge_suggested_tags,
@@ -48,6 +49,31 @@ fn validate_metadata(
     }
     if description.is_empty() || description.chars().count() > 20_000 {
         return Err("A descrição deve ter entre 1 e 20.000 caracteres.".to_string());
+    }
+    Ok(())
+}
+
+fn check_save_moderation(
+    site: &settings::SiteSettings,
+    title: &str,
+    game_name: &str,
+    tags_csv: &str,
+    description: &str,
+) -> Result<(), (&'static str, String)> {
+    let fields = [
+        ("save.title", "Título", title),
+        ("save.game_name", "Nome do jogo", game_name),
+        ("save.tags", "Tags", tags_csv),
+        ("save.description", "Descrição", description),
+    ];
+    for (audit_target, label, value) in fields {
+        if moderation::contains_blocked_word_text(
+            value,
+            site.profanity_filter_enabled,
+            &site.blocked_words,
+        ) {
+            return Err((audit_target, moderation::blocked_field_message(label)));
+        }
     }
     Ok(())
 }
@@ -316,6 +342,38 @@ pub async fn create_save_submit(
     }
 
     if let Err(msg) = validate_metadata(&save_title, &game_name, &platform, &description) {
+        return render_save_form_error(
+            &state,
+            &user,
+            false,
+            "/saves/new".to_string(),
+            "/".to_string(),
+            StatusCode::BAD_REQUEST,
+            msg,
+            save_title,
+            game_name,
+            platform,
+            tags_csv,
+            description,
+            description_format.as_str().to_string(),
+            None,
+            Vec::new(),
+        )
+        .await;
+    }
+
+    let site = settings::get_settings(&state.pool).await?;
+    if let Err((target, msg)) =
+        check_save_moderation(&site, &save_title, &game_name, &tags_csv, &description)
+    {
+        settings::log_audit(
+            &state.pool,
+            Some(user.id),
+            "moderation.blocked",
+            target,
+            "termo bloqueado pelo filtro",
+        )
+        .await;
         return render_save_form_error(
             &state,
             &user,
@@ -606,6 +664,38 @@ pub async fn edit_save_submit(
     }
 
     if let Err(msg) = validate_metadata(&save_title, &game_name, &platform, &description) {
+        return render_save_form_error(
+            &state,
+            &user,
+            true,
+            action_url,
+            cancel_url,
+            StatusCode::BAD_REQUEST,
+            msg,
+            save_title,
+            game_name,
+            platform,
+            tags_csv,
+            description,
+            description_format.as_str().to_string(),
+            Some(existing.original_filename),
+            existing_image_views,
+        )
+        .await;
+    }
+
+    let site = settings::get_settings(&state.pool).await?;
+    if let Err((target, msg)) =
+        check_save_moderation(&site, &save_title, &game_name, &tags_csv, &description)
+    {
+        settings::log_audit(
+            &state.pool,
+            Some(user.id),
+            "moderation.blocked",
+            target,
+            "termo bloqueado pelo filtro",
+        )
+        .await;
         return render_save_form_error(
             &state,
             &user,

@@ -7,6 +7,7 @@ use uuid::Uuid;
 use crate::auth::middleware::{AuthUser, CurrentUser};
 use crate::db::{recovery, settings, users};
 use crate::error::AppError;
+use crate::moderation;
 use crate::state::AppState;
 use crate::templates::{
     AdminAuditView, AdminTemplate, AdminUserView, NavState, RecoveryCodesTemplate, format_date,
@@ -24,6 +25,8 @@ pub struct SiteSettingsForm {
     pub site_description: Option<String>,
     pub allow_registration: Option<String>,
     pub allow_comments: Option<String>,
+    pub profanity_filter_enabled: Option<String>,
+    pub blocked_words: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -73,6 +76,9 @@ pub async fn admin_page(
         site_description: site.site_description,
         site_allow_registration: site.allow_registration,
         site_allow_comments: site.allow_comments,
+        site_profanity_filter_enabled: site.profanity_filter_enabled,
+        blocked_words_count: moderation::count_blocked_words(&site.blocked_words),
+        site_blocked_words: site.blocked_words,
         actor_id: user.id,
         actor_is_master: user.is_master,
         users: user_rows
@@ -125,13 +131,26 @@ pub async fn update_site_settings_submit(
     }
     let allow_registration = form.allow_registration.is_some();
     let allow_comments = form.allow_comments.is_some();
+    let profanity_filter_enabled = form.profanity_filter_enabled.is_some();
+    let raw_words = form.blocked_words.as_deref().unwrap_or("");
+    if raw_words.len() > moderation::MAX_BLOCKED_WORDS_BYTES {
+        return Err(AppError::BadRequest(
+            "A lista de palavras proibidas excedeu o tamanho máximo permitido.".to_string(),
+        ));
+    }
+    let blocked_words = moderation::normalize_blocked_words_list(raw_words);
+    let words_count = moderation::count_blocked_words(&blocked_words);
 
     settings::update_settings(
         &state.pool,
-        site_name,
-        site_description,
-        allow_registration,
-        allow_comments,
+        &settings::SiteSettingsUpdate {
+            site_name,
+            site_description,
+            allow_registration,
+            allow_comments,
+            profanity_filter_enabled,
+            blocked_words: &blocked_words,
+        },
     )
     .await?;
 
@@ -140,7 +159,9 @@ pub async fn update_site_settings_submit(
         Some(user.id),
         "admin.settings_updated",
         site_name,
-        &format!("registro={allow_registration}, comentarios={allow_comments}"),
+        &format!(
+            "registro={allow_registration}, comentarios={allow_comments}, filtro_palavras={profanity_filter_enabled}, termos={words_count}"
+        ),
     )
     .await;
 

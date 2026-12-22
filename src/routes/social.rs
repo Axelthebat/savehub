@@ -11,6 +11,7 @@ use uuid::Uuid;
 use crate::auth::middleware::{AuthUser, OptionalUser};
 use crate::db::{saves, settings, social, users};
 use crate::error::AppError;
+use crate::moderation;
 use crate::state::{AppState, extract_client_ip};
 use crate::templates::{
     CommentView, NavState, PublicProfileTemplate, avatar_url_from_opt, card_from_row, format_date,
@@ -102,6 +103,23 @@ pub async fn comment_save_submit(
     }
 
     let body = validate_comment_body(&form.body)?;
+    if moderation::contains_blocked_word_text(
+        &body,
+        site.profanity_filter_enabled,
+        &site.blocked_words,
+    ) {
+        settings::log_audit(
+            &state.pool,
+            Some(user.id),
+            "moderation.blocked",
+            "save.comment",
+            "termo bloqueado pelo filtro",
+        )
+        .await;
+        return Err(AppError::BadRequest(moderation::blocked_field_message(
+            "Comentário",
+        )));
+    }
     if saves::find_save_detail(&state.pool, save_id)
         .await?
         .is_none()
@@ -291,6 +309,23 @@ pub async fn comment_profile_submit(
     }
 
     let body = validate_comment_body(&form.body)?;
+    if moderation::contains_blocked_word_text(
+        &body,
+        site.profanity_filter_enabled,
+        &site.blocked_words,
+    ) {
+        settings::log_audit(
+            &state.pool,
+            Some(user.id),
+            "moderation.blocked",
+            "profile.comment",
+            "termo bloqueado pelo filtro",
+        )
+        .await;
+        return Err(AppError::BadRequest(moderation::blocked_field_message(
+            "Comentário",
+        )));
+    }
     social::create_profile_comment(&state.pool, target.id, user.id, &body).await?;
     Ok(Redirect::to(&format!("/u/{}#comments", target.username)).into_response())
 }

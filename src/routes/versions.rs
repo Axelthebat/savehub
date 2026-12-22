@@ -13,6 +13,7 @@ use uuid::Uuid;
 use crate::auth::middleware::{AuthUser, CurrentUser};
 use crate::db::{saves, settings, versions};
 use crate::error::AppError;
+use crate::moderation;
 use crate::state::{AppState, extract_client_ip};
 use crate::uploads::{
     TempFilesGuard, UploadedSaveFile, content_disposition_attachment, is_safe_storage_filename,
@@ -109,6 +110,42 @@ pub async fn create_version_submit(
 
     if changelog.is_empty() {
         changelog = "Atualização do save".to_string();
+    }
+
+    let site = settings::get_settings(&state.pool).await?;
+    if moderation::contains_blocked_word_text(
+        &version_label,
+        site.profanity_filter_enabled,
+        &site.blocked_words,
+    ) {
+        settings::log_audit(
+            &state.pool,
+            Some(user.id),
+            "moderation.blocked",
+            "save.version_label",
+            "termo bloqueado pelo filtro",
+        )
+        .await;
+        return Err(AppError::BadRequest(moderation::blocked_field_message(
+            "Rótulo da versão",
+        )));
+    }
+    if moderation::contains_blocked_word_text(
+        &changelog,
+        site.profanity_filter_enabled,
+        &site.blocked_words,
+    ) {
+        settings::log_audit(
+            &state.pool,
+            Some(user.id),
+            "moderation.blocked",
+            "save.changelog",
+            "termo bloqueado pelo filtro",
+        )
+        .await;
+        return Err(AppError::BadRequest(moderation::blocked_field_message(
+            "Notas da versão",
+        )));
     }
 
     let rec = versions::NewVersionRecord {
