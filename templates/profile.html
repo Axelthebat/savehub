@@ -12,12 +12,12 @@
   </div>
   <div class="profile-stats">
     <div class="stat-pill">
-      <span class="stat-value">{{ saves.len() }}</span>
-      <span class="stat-label">saves enviados</span>
+      <span class="stat-value tabular">{{ saves.len() }}</span>
+      <span class="stat-label">saves</span>
     </div>
     <div class="stat-pill">
-      <span class="stat-value">{{ total_downloads }}</span>
-      <span class="stat-label">downloads recebidos</span>
+      <span class="stat-value tabular">{{ total_downloads }}</span>
+      <span class="stat-label">downloads</span>
     </div>
     <a class="btn btn-primary" href="/saves/new">Publicar save</a>
   </div>
@@ -29,7 +29,7 @@
   {% if saves.is_empty() %}
     <div class="empty-state">
       <h2>Você ainda não publicou nenhum save</h2>
-      <p>Compartilhe seu primeiro save com descrição, tags e screenshots.</p>
+      <p>Envie seu primeiro save com capa, descrição e tags.</p>
       <a class="btn btn-primary" href="/saves/new">Publicar primeiro save</a>
     </div>
   {% else %}
@@ -40,11 +40,9 @@
             {% if let Some(cover) = save.cover_url %}
               <img class="card-cover" src="{{ cover }}" alt="" loading="lazy">
             {% else %}
-              <div class="card-cover card-cover-placeholder">
-                <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="2" y="6" width="20" height="12" rx="2"></rect>
-                  <path d="M6 12h4m-2-2v4m7-2h.01M18 10h.01"></path>
-                </svg>
+              <div class="card-cover auto-cover auto-cover-theme-{{ save.cover_theme }}">
+                <span class="auto-cover-initials">{{ save.game_initials }}</span>
+                <span class="auto-cover-game">{{ save.game_name }}</span>
               </div>
             {% endif %}
             <span class="badge badge-platform card-platform-overlay">{{ save.platform }}</span>
@@ -53,7 +51,7 @@
             <p class="card-game">{{ save.game_name }}</p>
             <h3 class="card-title"><a href="/saves/{{ save.id }}">{{ save.title }}</a></h3>
             <div class="card-meta">
-              <span class="mono">{{ save.file_size_human }} · {{ save.downloads_count }} downloads</span>
+              <span class="tabular">{{ save.file_size_human }} · {{ save.downloads_count }} downloads</span>
               <a class="inline-edit-link" href="/saves/{{ save.id }}/edit">Editar</a>
             </div>
           </div>

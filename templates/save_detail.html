@@ -1,5 +1,21 @@
 {% extends "base.html" %}
 
+{% block head_meta %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SaveHub">
+  <meta property="og:title" content="{{ og.title }}">
+  <meta property="og:description" content="{{ og.description }}">
+  <meta property="og:url" content="{{ og.url }}">
+  {% if let Some(img_url) = og.image %}
+    <meta property="og:image" content="{{ img_url }}">
+    <meta name="twitter:card" content="summary_large_image">
+  {% else %}
+    <meta name="twitter:card" content="summary">
+  {% endif %}
+  <meta name="twitter:title" content="{{ og.title }}">
+  <meta name="twitter:description" content="{{ og.description }}">
+{% endblock %}
+
 {% block content %}
 <nav class="breadcrumb" aria-label="Caminho de navegação">
   <a href="/">Catálogo</a>
@@ -16,21 +32,25 @@
 <div class="detail-layout">
   <div class="detail-main">
     <header class="detail-header">
-      <div class="detail-badges">
-        <span class="badge badge-platform">{{ save.platform }}</span>
-        {% for tag in save.tags %}
-          <a class="badge badge-tag" href="{{ tag.url }}">#{{ tag.label }}</a>
-        {% endfor %}
-      </div>
       <p class="detail-game">{{ save.game_name }}</p>
       <h1 class="detail-title">{{ save.title }}</h1>
-      <p class="detail-byline">
-        Publicado por <strong>{{ save.author_username }}</strong>
-        em <time>{{ save.created_at_human }}</time>
-        {% if save.is_updated %}
-          · atualizado em <time>{{ save.updated_at_human }}</time>
-        {% endif %}
-      </p>
+      <div class="detail-submeta">
+        <span class="badge badge-platform">{{ save.platform }}</span>
+        <span class="detail-byline">
+          por <strong>{{ save.author_username }}</strong>
+          · <time>{{ save.created_at_human }}</time>
+          {% if save.is_updated %}
+            · atualizado em <time>{{ save.updated_at_human }}</time>
+          {% endif %}
+        </span>
+      </div>
+      {% if !save.tags.is_empty() %}
+        <div class="detail-tags">
+          {% for tag in save.tags %}
+            <a class="tag-chip" href="{{ tag.url }}">#{{ tag.label }}</a>
+          {% endfor %}
+        </div>
+      {% endif %}
     </header>
 
     {% if !save.images.is_empty() %}
@@ -38,7 +58,10 @@
         <div class="gallery-stage">
           {% for img in save.images %}
             {% if loop.first %}
-              <img id="gallery-main-image" src="{{ img.url }}" alt="Screenshot principal de {{ save.title }}" decoding="async">
+              <button type="button" class="gallery-zoom-btn" id="gallery-zoom-trigger" aria-label="Ampliar imagem">
+                <img id="gallery-main-image" src="{{ img.url }}" alt="Screenshot principal de {{ save.title }}" decoding="async">
+                <span class="gallery-zoom-hint" aria-hidden="true">Ampliar</span>
+              </button>
             {% endif %}
           {% endfor %}
         </div>
@@ -52,16 +75,24 @@
                 aria-label="Ver screenshot {{ loop.index }}"
               >
                 <img src="{{ img.url }}" alt="" loading="lazy">
+                {% if img.is_cover %}
+                  <span class="thumb-cover-pill">Capa</span>
+                {% endif %}
               </button>
             {% endfor %}
           </div>
         {% endif %}
       </section>
+    {% else %}
+      <div class="detail-auto-cover auto-cover auto-cover-theme-{{ save.cover_theme }}">
+        <span class="auto-cover-initials auto-cover-initials-lg">{{ save.game_initials }}</span>
+        <span class="auto-cover-game auto-cover-game-lg">{{ save.game_name }}</span>
+      </div>
     {% endif %}
 
     <section class="panel description-panel" aria-labelledby="desc-heading">
       <div class="panel-header-row">
-        <h2 id="desc-heading">Descrição e instruções</h2>
+        <h2 id="desc-heading">Descrição e onde colar o save</h2>
         <span class="badge badge-muted">
           {% if save.is_markdown %}Markdown{% else %}Texto simples{% endif %}
         </span>
@@ -78,7 +109,7 @@
   <aside class="detail-sidebar" aria-label="Arquivo e metadados">
     <section class="panel download-panel">
       <a class="btn btn-download btn-block" href="/saves/{{ save.id }}/download">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="7 10 12 15 17 10"></polyline>
           <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -86,18 +117,29 @@
         Baixar save
       </a>
 
+      <button type="button" class="btn btn-secondary btn-block share-open-btn" data-dialog-open="share-dialog">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="3"></circle>
+          <circle cx="6" cy="12" r="3"></circle>
+          <circle cx="18" cy="19" r="3"></circle>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+        </svg>
+        Compartilhar
+      </button>
+
       <dl class="meta-list">
         <div class="meta-row">
           <dt>Arquivo</dt>
-          <dd class="mono break-all">{{ save.original_filename }}</dd>
+          <dd class="break-all"><code>{{ save.original_filename }}</code></dd>
         </div>
         <div class="meta-row">
           <dt>Tamanho</dt>
-          <dd class="mono">{{ save.file_size_human }}</dd>
+          <dd class="tabular">{{ save.file_size_human }}</dd>
         </div>
         <div class="meta-row">
           <dt>Downloads</dt>
-          <dd class="mono">{{ save.downloads_count }}</dd>
+          <dd class="tabular">{{ save.downloads_count }}</dd>
         </div>
         <div class="meta-row">
           <dt>Autor</dt>
@@ -111,7 +153,7 @@
           <dt>SHA-256</dt>
           <dd>
             <code id="save-sha256" class="hash-box">{{ save.file_sha256 }}</code>
-            <button type="button" class="btn btn-secondary btn-xs" data-copy-target="save-sha256">Copiar hash</button>
+            <button type="button" class="btn btn-secondary btn-xs" data-copy-target="save-sha256" data-copy-label="Hash SHA-256 copiado." data-feedback-target="copy-feedback">Copiar hash</button>
             <span id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></span>
           </dd>
         </div>
@@ -122,7 +164,7 @@
       <section class="panel manage-panel" aria-label="Gerenciar publicação">
         <h2>Gerenciar save</h2>
         <div class="manage-actions">
-          <a class="btn btn-secondary btn-block" href="/saves/{{ save.id }}/edit">Editar save</a>
+          <a class="btn btn-secondary btn-block" href="/saves/{{ save.id }}/edit">Editar save e capa</a>
           <form method="post" action="/saves/{{ save.id }}/delete" data-confirm="Excluir este save e todas as imagens permanentemente?">
             <button type="submit" class="btn btn-danger btn-block">Excluir save</button>
           </form>
@@ -131,4 +173,92 @@
     {% endif %}
   </aside>
 </div>
+
+<dialog id="share-dialog" class="modal-dialog" aria-labelledby="share-dialog-title" {% if share_dialog_open %}data-auto-open="true"{% endif %}>
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="share-dialog-title">Compartilhar save</h2>
+      <button type="button" class="icon-close-btn" data-dialog-close="share-dialog" aria-label="Fechar janela">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      {% if let Some(new_url) = highlighted_share_url %}
+        <div class="share-highlight">
+          <span class="share-highlight-label">Novo link curto pronto</span>
+          <div class="share-input-row">
+            <input type="text" readonly id="highlighted-share-input" value="{{ new_url }}" aria-label="Novo link curto">
+            <button type="button" class="btn btn-primary btn-sm" data-copy-value="{{ new_url }}" data-feedback-target="share-copy-feedback" data-copy-label="Link curto copiado!">Copiar</button>
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="field">
+        <label for="canonical-share-input">Link direto da página</label>
+        <div class="share-input-row">
+          <input type="text" readonly id="canonical-share-input" value="{{ canonical_url }}">
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-value="{{ canonical_url }}" data-feedback-target="share-copy-feedback" data-copy-label="Link da página copiado!">Copiar</button>
+        </div>
+      </div>
+
+      <span id="share-copy-feedback" class="copy-feedback" role="status" aria-live="polite"></span>
+
+      {% if can_manage %}
+        <div class="share-section">
+          <h3>Criar link curto (<code>/s/...</code>)</h3>
+          <p class="field-hint">Links curtos mostram preview no Discord/WhatsApp e permitem acompanhar cliques e revogar o acesso.</p>
+          <form method="post" action="/saves/{{ save.id }}/share" class="share-create-form">
+            <label for="share-expiry" class="sr-only">Validade do link</label>
+            <select id="share-expiry" name="expiry">
+              <option value="never">Nunca expira</option>
+              <option value="7d">Expira em 7 dias</option>
+              <option value="30d">Expira em 30 dias</option>
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">Gerar link</button>
+          </form>
+        </div>
+
+        {% if !share_links.is_empty() %}
+          <div class="share-section">
+            <h3>Links gerados</h3>
+            <ul class="share-links-list">
+              {% for link in share_links %}
+                <li class="share-link-item{% if link.is_expired %} is-expired{% endif %}">
+                  <div class="share-link-info">
+                    <code class="share-code">{{ link.short_url }}</code>
+                    <span class="share-link-meta tabular">{{ link.expiry_label }} · {{ link.clicks_count }} cliques</span>
+                  </div>
+                  <div class="share-link-actions">
+                    {% if !link.is_expired %}
+                      <button type="button" class="btn btn-secondary btn-xs" data-copy-value="{{ link.short_url }}" data-feedback-target="share-copy-feedback" data-copy-label="Link curto copiado!">Copiar</button>
+                    {% endif %}
+                    <form method="post" action="/saves/{{ save.id }}/share/{{ link.id }}/delete" class="inline-form">
+                      <button type="submit" class="btn btn-danger btn-xs">Revogar</button>
+                    </form>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</dialog>
+
+{% if !save.images.is_empty() %}
+  <dialog id="lightbox-dialog" class="lightbox-dialog" aria-label="Visualização ampliada da screenshot">
+    <button type="button" class="lightbox-close" data-dialog-close="lightbox-dialog" aria-label="Fechar imagem ampliada">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <img id="lightbox-image" src="" alt="Screenshot ampliada de {{ save.title }}">
+  </dialog>
+{% endif %}
 {% endblock %}

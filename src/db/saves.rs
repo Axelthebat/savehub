@@ -109,6 +109,7 @@ pub struct UpdateSaveRecord<'a> {
     pub new_file: Option<(&'a str, &'a str, i64, &'a str)>,
     pub remove_image_ids: &'a [Uuid],
     pub add_image_paths: &'a [String],
+    pub cover_image_id: Option<Uuid>,
 }
 
 pub struct SaveSearchParams<'a> {
@@ -269,6 +270,22 @@ pub async fn list_popular_tags(pool: &PgPool, limit: i64) -> Result<Vec<FacetCou
         FROM saves, unnest(tags) AS tag
         GROUP BY tag
         ORDER BY count DESC, value ASC
+        LIMIT $1
+        "#,
+    )
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
+pub async fn list_distinct_games(pool: &PgPool, limit: i64) -> Result<Vec<FacetCount>, AppError> {
+    let rows = sqlx::query_as::<_, FacetCount>(
+        r#"
+        SELECT game_name AS value, COUNT(*)::bigint AS count
+        FROM saves
+        GROUP BY game_name
+        ORDER BY count DESC, game_name ASC
         LIMIT $1
         "#,
     )
@@ -492,6 +509,30 @@ pub async fn update_save(
             .bind(max_order.0 + 1 + offset as i32)
             .execute(&mut *tx)
             .await?;
+        }
+    }
+
+    if let Some(cover_id) = rec.cover_image_id {
+        let remaining_ids: Vec<(Uuid,)> = sqlx::query_as(
+            r#"
+            SELECT id
+            FROM save_images
+            WHERE save_id = $1
+            ORDER BY (id = $2) DESC, sort_order ASC, id ASC
+            "#,
+        )
+        .bind(rec.id)
+        .bind(cover_id)
+        .fetch_all(&mut *tx)
+        .await?;
+
+        for (idx, (img_id,)) in remaining_ids.into_iter().enumerate() {
+            sqlx::query("UPDATE save_images SET sort_order = $2 WHERE id = $1 AND save_id = $3")
+                .bind(img_id)
+                .bind(idx as i32)
+                .bind(rec.id)
+                .execute(&mut *tx)
+                .await?;
         }
     }
 

@@ -19,6 +19,45 @@ pub const PLATFORMS: &[&str] = &[
     "Outro",
 ];
 
+pub const PC_PLATFORMS: &[&str] = &["Steam", "Epic Games", "GOG", "PC / DRM-free"];
+
+pub const CONSOLE_PLATFORMS: &[&str] = &[
+    "PlayStation 2",
+    "PlayStation 3",
+    "PlayStation 4",
+    "Nintendo Switch",
+    "Nintendo 3DS",
+    "Nintendo DS",
+    "GameCube / Wii",
+    "Xbox 360",
+    "Retro / Emulador",
+    "Outro",
+];
+
+pub const SUGGESTED_TAGS: &[&str] = &[
+    "100%",
+    "ng+",
+    "vanilla",
+    "modded",
+    "pre-dlc",
+    "dlc",
+    "platinum",
+    "boss-rush",
+    "speedrun",
+    "co-op",
+    "starter",
+    "endgame",
+];
+
+pub const SUGGESTED_TITLES: &[&str] = &[
+    "100% Completo",
+    "Pré-DLC",
+    "NG+ Pronto",
+    "Campanha Finalizada",
+    "Início Otimizado",
+    "Boss Rush",
+];
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub database_url: String,

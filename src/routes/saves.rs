@@ -12,12 +12,15 @@ use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
 use crate::auth::middleware::{AuthUser, CurrentUser};
-use crate::config::PLATFORMS;
+use crate::config::{CONSOLE_PLATFORMS, PC_PLATFORMS, PLATFORMS, SUGGESTED_TAGS, SUGGESTED_TITLES};
 use crate::db::saves::{self, NewSaveRecord, UpdateSaveRecord};
 use crate::error::AppError;
 use crate::markdown::DescriptionFormat;
 use crate::state::{AppState, extract_client_ip};
-use crate::templates::{NavState, SaveFormTemplate, SaveImageView, normalize_tags};
+use crate::templates::{
+    NavState, SaveFormTemplate, SaveImageView, image_views_from_rows, merge_suggested_tags,
+    normalize_tags,
+};
 use crate::uploads::{
     TempFilesGuard, UploadedSaveFile, content_disposition_attachment, is_safe_storage_filename,
     remove_file_if_exists, stream_image_file, stream_save_file,
@@ -48,6 +51,16 @@ fn validate_metadata(
     Ok(())
 }
 
+async fn load_form_suggestions(state: &AppState) -> Result<(Vec<String>, Vec<String>), AppError> {
+    let (games, popular_tags) = tokio::try_join!(
+        saves::list_distinct_games(&state.pool, 50),
+        saves::list_popular_tags(&state.pool, 20),
+    )?;
+    let game_names = games.into_iter().map(|g| g.value).collect();
+    let tags = merge_suggested_tags(SUGGESTED_TAGS, popular_tags);
+    Ok((game_names, tags))
+}
+
 async fn read_text_field(
     field: axum::extract::multipart::Field<'_>,
     max_len: usize,
@@ -70,6 +83,7 @@ pub async fn new_save_page(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,
 ) -> Result<Response, AppError> {
+    let (game_suggestions, suggested_tags) = load_form_suggestions(&state).await?;
     let nav = NavState::from_user(Some(&user), state.config.allow_registration, "/saves/new");
     let html = SaveFormTemplate {
         title: "Publicar save — SaveHub",
@@ -87,7 +101,11 @@ pub async fn new_save_page(
         tags_csv: String::new(),
         description: String::new(),
         description_format: "markdown".to_string(),
-        platform_options: PLATFORMS,
+        pc_platforms: PC_PLATFORMS,
+        console_platforms: CONSOLE_PLATFORMS,
+        suggested_titles: SUGGESTED_TITLES,
+        suggested_tags,
+        game_suggestions,
         existing_filename: None,
         existing_images: Vec::new(),
         max_save_mb: state.config.max_save_size_bytes / (1024 * 1024),
@@ -99,7 +117,7 @@ pub async fn new_save_page(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn render_save_form_error(
+async fn render_save_form_error(
     state: &AppState,
     user: &CurrentUser,
     is_edit: bool,
@@ -116,6 +134,13 @@ fn render_save_form_error(
     existing_filename: Option<String>,
     existing_images: Vec<SaveImageView>,
 ) -> Result<Response, AppError> {
+    let (game_suggestions, suggested_tags) =
+        load_form_suggestions(state).await.unwrap_or_else(|_| {
+            (
+                Vec::new(),
+                SUGGESTED_TAGS.iter().map(|s| (*s).to_string()).collect(),
+            )
+        });
     let current_path = cancel_url.clone();
     let nav = NavState::from_user(Some(user), state.config.allow_registration, &current_path);
     let html = SaveFormTemplate {
@@ -138,7 +163,11 @@ fn render_save_form_error(
         tags_csv,
         description,
         description_format,
-        platform_options: PLATFORMS,
+        pc_platforms: PC_PLATFORMS,
+        console_platforms: CONSOLE_PLATFORMS,
+        suggested_titles: SUGGESTED_TITLES,
+        suggested_tags,
+        game_suggestions,
         existing_filename,
         existing_images,
         max_save_mb: state.config.max_save_size_bytes / (1024 * 1024),
@@ -171,6 +200,7 @@ pub async fn create_save_submit(
     let mut tags_csv = String::new();
     let mut description = String::new();
     let mut description_format = DescriptionFormat::Markdown;
+    let mut cover_index: usize = 0;
     let mut uploaded_save: Option<UploadedSaveFile> = None;
     let mut uploaded_images: Vec<String> = Vec::new();
     let mut field_count: usize = 0;
@@ -186,7 +216,7 @@ pub async fn create_save_submit(
             .map_err(|e| AppError::BadRequest(format!("Upload multipart inválido: {e}")))?
         {
             field_count += 1;
-            if field_count > state.config.max_images_per_save + 20 {
+            if field_count > state.config.max_images_per_save + 24 {
                 return Err(AppError::BadRequest(
                     "Muitos campos no formulário de envio.".to_string(),
                 ));
@@ -201,6 +231,12 @@ pub async fn create_save_submit(
                 "description_format" => {
                     let raw = read_text_field(field, 64).await?;
                     description_format = DescriptionFormat::from_input(&raw);
+                }
+                "cover_index" => {
+                    let raw = read_text_field(field, 16).await?;
+                    if let Ok(idx) = raw.parse::<usize>() {
+                        cover_index = idx;
+                    }
                 }
                 "save_file" => {
                     let has_name = field.file_name().is_some_and(|n| !n.trim().is_empty());
@@ -267,7 +303,8 @@ pub async fn create_save_submit(
             description_format.as_str().to_string(),
             None,
             Vec::new(),
-        );
+        )
+        .await;
     }
 
     if let Err(msg) = validate_metadata(&save_title, &game_name, &platform, &description) {
@@ -287,7 +324,8 @@ pub async fn create_save_submit(
             description_format.as_str().to_string(),
             None,
             Vec::new(),
-        );
+        )
+        .await;
     }
 
     let Some(save_file) = uploaded_save else {
@@ -307,8 +345,14 @@ pub async fn create_save_submit(
             description_format.as_str().to_string(),
             None,
             Vec::new(),
-        );
+        )
+        .await;
     };
+
+    if cover_index > 0 && cover_index < uploaded_images.len() {
+        let chosen = uploaded_images.remove(cover_index);
+        uploaded_images.insert(0, chosen);
+    }
 
     let tags = normalize_tags(&tags_csv);
     let save_id = Uuid::new_v4();
@@ -349,7 +393,10 @@ pub async fn edit_save_page(
         ));
     }
 
-    let images = saves::list_save_images(&state.pool, id).await?;
+    let (images, (game_suggestions, suggested_tags)) = tokio::try_join!(
+        saves::list_save_images(&state.pool, id),
+        load_form_suggestions(&state),
+    )?;
     let action_url = format!("/saves/{id}/edit");
     let cancel_url = format!("/saves/{id}");
     let current_path = action_url.clone();
@@ -370,9 +417,13 @@ pub async fn edit_save_page(
         tags_csv: detail.tags.join(", "),
         description: detail.description,
         description_format: detail.description_format,
-        platform_options: PLATFORMS,
+        pc_platforms: PC_PLATFORMS,
+        console_platforms: CONSOLE_PLATFORMS,
+        suggested_titles: SUGGESTED_TITLES,
+        suggested_tags,
+        game_suggestions,
         existing_filename: Some(detail.original_filename),
-        existing_images: images.into_iter().map(SaveImageView::from).collect(),
+        existing_images: image_views_from_rows(images),
         max_save_mb: state.config.max_save_size_bytes / (1024 * 1024),
         max_image_mb: state.config.max_image_size_bytes / (1024 * 1024),
         max_images_per_save: state.config.max_images_per_save,
@@ -412,12 +463,8 @@ pub async fn edit_save_submit(
         .map_err(|e| AppError::BadRequest(format!("Upload multipart inválido: {e}")))?;
 
     let existing_images = saves::list_save_images(&state.pool, id).await?;
-    let existing_image_views: Vec<SaveImageView> = existing_images
-        .iter()
-        .cloned()
-        .map(SaveImageView::from)
-        .collect();
     let existing_ids: Vec<Uuid> = existing_images.iter().map(|i| i.id).collect();
+    let existing_image_views = image_views_from_rows(existing_images.clone());
     let action_url = format!("/saves/{id}/edit");
     let cancel_url = format!("/saves/{id}");
 
@@ -430,6 +477,7 @@ pub async fn edit_save_submit(
     let mut new_save_file: Option<UploadedSaveFile> = None;
     let mut add_images: Vec<String> = Vec::new();
     let mut remove_image_ids: Vec<Uuid> = Vec::new();
+    let mut cover_image_id: Option<Uuid> = None;
     let mut field_count: usize = 0;
 
     let mut guard = TempFilesGuard::new();
@@ -443,7 +491,7 @@ pub async fn edit_save_submit(
             .map_err(|e| AppError::BadRequest(format!("Upload multipart inválido: {e}")))?
         {
             field_count += 1;
-            if field_count > state.config.max_images_per_save * 2 + 20 {
+            if field_count > state.config.max_images_per_save * 2 + 24 {
                 return Err(AppError::BadRequest(
                     "Muitos campos no formulário de edição.".to_string(),
                 ));
@@ -458,6 +506,17 @@ pub async fn edit_save_submit(
                 "description_format" => {
                     let raw = read_text_field(field, 64).await?;
                     description_format = DescriptionFormat::from_input(&raw);
+                }
+                "cover_image_id" => {
+                    let raw = read_text_field(field, 128).await?;
+                    if !raw.is_empty() {
+                        let img_id = Uuid::parse_str(&raw).map_err(|_| {
+                            AppError::BadRequest("Identificador de capa inválido.".to_string())
+                        })?;
+                        if existing_ids.contains(&img_id) {
+                            cover_image_id = Some(img_id);
+                        }
+                    }
                 }
                 "remove_images" => {
                     let raw = read_text_field(field, 128).await?;
@@ -533,7 +592,8 @@ pub async fn edit_save_submit(
             description_format.as_str().to_string(),
             Some(existing.original_filename),
             existing_image_views,
-        );
+        )
+        .await;
     }
 
     if let Err(msg) = validate_metadata(&save_title, &game_name, &platform, &description) {
@@ -553,7 +613,8 @@ pub async fn edit_save_submit(
             description_format.as_str().to_string(),
             Some(existing.original_filename),
             existing_image_views,
-        );
+        )
+        .await;
     }
 
     let kept_images = existing_images.len().saturating_sub(remove_image_ids.len());
@@ -577,7 +638,15 @@ pub async fn edit_save_submit(
             description_format.as_str().to_string(),
             Some(existing.original_filename),
             existing_image_views,
-        );
+        )
+        .await;
+    }
+
+    // Ignore cover selection if that image is also being removed
+    if let Some(cid) = cover_image_id
+        && remove_image_ids.contains(&cid)
+    {
+        cover_image_id = None;
     }
 
     let tags = normalize_tags(&tags_csv);
@@ -601,6 +670,7 @@ pub async fn edit_save_submit(
         new_file: new_file_tuple,
         remove_image_ids: &remove_image_ids,
         add_image_paths: &add_images,
+        cover_image_id,
     };
 
     let cleanup = saves::update_save(&state.pool, &rec).await?;
@@ -673,7 +743,6 @@ pub async fn download_save(
     })?;
     let meta = file.metadata().await?;
 
-    // Increment count only after verifying the file exists and can be streamed
     saves::increment_downloads(&state.pool, id).await?;
 
     let stream = ReaderStream::new(file);

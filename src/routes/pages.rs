@@ -8,13 +8,14 @@ use uuid::Uuid;
 use crate::auth::middleware::{OptionalUser, is_htmx_request};
 use crate::config::PLATFORMS;
 use crate::db::saves::{self, SaveSearchParams, SortOrder};
+use crate::db::share_links;
 use crate::error::AppError;
 use crate::markdown::{DescriptionFormat, render_sanitized_markdown};
 use crate::state::AppState;
 use crate::templates::{
-    CatalogGridData, IndexTemplate, NavState, PageLink, SaveDetailTemplate, SaveDetailView,
-    SaveGridPartial, build_catalog_url, build_platform_links, build_tag_links, card_from_row,
-    normalize_tags,
+    CatalogGridData, IndexTemplate, NavState, OgMeta, PageLink, SaveDetailTemplate, SaveDetailView,
+    SaveGridPartial, ShareLinkView, build_catalog_url, build_platform_links, build_tag_links,
+    card_from_row, normalize_tags, request_base_url, summarize_text,
 };
 
 const PAGE_SIZE: i64 = 12;
@@ -25,12 +26,14 @@ pub struct CatalogQuery {
     pub platform: Option<String>,
     pub tag: Option<String>,
     pub sort: Option<String>,
+    pub view: Option<String>,
     pub page: Option<i64>,
 }
 
 #[derive(Deserialize, Default)]
 pub struct DetailQuery {
     pub status: Option<String>,
+    pub share: Option<String>,
 }
 
 pub async fn catalog_page(
@@ -45,6 +48,11 @@ pub async fn catalog_page(
     let has_query = !q.is_empty();
     let sort_enum = SortOrder::from_input(query.sort.as_deref(), has_query);
     let sort_str = sort_enum.as_str().to_string();
+    let view_mode = if matches!(query.view.as_deref(), Some("list")) {
+        "list".to_string()
+    } else {
+        "grid".to_string()
+    };
     let requested_page = query.page.unwrap_or(1).max(1);
 
     let search_params = SaveSearchParams {
@@ -71,6 +79,7 @@ pub async fn catalog_page(
             &platform,
             &active_tags,
             &sort_str,
+            &view_mode,
             page - 1,
         ))
     } else {
@@ -82,6 +91,7 @@ pub async fn catalog_page(
             &platform,
             &active_tags,
             &sort_str,
+            &view_mode,
             page + 1,
         ))
     } else {
@@ -94,9 +104,13 @@ pub async fn catalog_page(
         .map(|num| PageLink {
             number: num,
             active: num == page,
-            url: build_catalog_url(&q, &platform, &active_tags, &sort_str, num),
+            url: build_catalog_url(&q, &platform, &active_tags, &sort_str, &view_mode, num),
         })
         .collect();
+
+    let grid_view_url = build_catalog_url(&q, &platform, &active_tags, &sort_str, "grid", 1);
+    let list_view_url = build_catalog_url(&q, &platform, &active_tags, &sort_str, "list", 1);
+    let clear_url = build_catalog_url("", "", &[], "recent", &view_mode, 1);
 
     let has_filters = has_query || !platform.is_empty() || !active_tags.is_empty();
     let grid = CatalogGridData {
@@ -107,10 +121,13 @@ pub async fn catalog_page(
         platform: platform.clone(),
         active_tags: active_tags.clone(),
         sort: sort_str.clone(),
+        view_mode: view_mode.clone(),
+        grid_view_url,
+        list_view_url,
         prev_url,
         next_url,
         page_links,
-        clear_url: "/".to_string(),
+        clear_url,
         has_filters,
     };
 
@@ -130,8 +147,22 @@ pub async fn catalog_page(
         saves::total_stats(&state.pool),
     )?;
 
-    let platforms = build_platform_links(platform_facets, &q, &platform, &active_tags, &sort_str);
-    let popular_tags = build_tag_links(tag_facets, &q, &platform, &active_tags, &sort_str);
+    let platforms = build_platform_links(
+        platform_facets,
+        &q,
+        &platform,
+        &active_tags,
+        &sort_str,
+        &view_mode,
+    );
+    let popular_tags = build_tag_links(
+        tag_facets,
+        &q,
+        &platform,
+        &active_tags,
+        &sort_str,
+        &view_mode,
+    );
 
     let nav = NavState::from_user(user.as_ref(), state.config.allow_registration, "/");
     let html = IndexTemplate {
@@ -154,6 +185,7 @@ pub async fn catalog_page(
 pub async fn save_detail_page(
     State(state): State<AppState>,
     OptionalUser(user): OptionalUser,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
     Query(query): Query<DetailQuery>,
 ) -> Result<Response, AppError> {
@@ -173,9 +205,62 @@ pub async fn save_detail_page(
         .as_ref()
         .is_some_and(|u| u.id == detail.user_id || u.is_admin());
 
+    let base_url = request_base_url(
+        &headers,
+        state.config.cookie_secure,
+        state.config.trust_proxy_headers,
+    );
+    let canonical_url = if base_url.is_empty() {
+        format!("/saves/{id}")
+    } else {
+        format!("{base_url}/saves/{id}")
+    };
+
+    let og_image = images.first().map(|img| {
+        if base_url.is_empty() {
+            format!("/media/images/{}", img.image_path)
+        } else {
+            format!("{base_url}/media/images/{}", img.image_path)
+        }
+    });
+    let og = OgMeta {
+        title: format!(
+            "{} — {} ({})",
+            detail.game_name, detail.title, detail.platform
+        ),
+        description: summarize_text(&detail.description, 160),
+        url: canonical_url.clone(),
+        image: og_image,
+    };
+
+    let share_links_view = if can_manage {
+        share_links::list_for_save(&state.pool, id)
+            .await?
+            .into_iter()
+            .map(|row| ShareLinkView::from_row(row, &base_url))
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let highlighted_share_url = query
+        .share
+        .as_deref()
+        .filter(|code| share_links::is_valid_share_code(code))
+        .map(|code| {
+            if base_url.is_empty() {
+                format!("/s/{code}")
+            } else {
+                format!("{base_url}/s/{code}")
+            }
+        });
+    let share_dialog_open = highlighted_share_url.is_some();
+
     let status_banner = match query.status.as_deref() {
         Some("created") => Some("Save publicado com sucesso."),
         Some("updated") => Some("Alterações salvas com sucesso."),
+        Some("shared") => Some("Link de compartilhamento criado e pronto para copiar."),
+        Some("share_revoked") => Some("Link de compartilhamento revogado."),
         _ => None,
     };
 
@@ -197,6 +282,11 @@ pub async fn save_detail_page(
         save: save_view,
         can_manage,
         status_banner,
+        og,
+        canonical_url,
+        share_links: share_links_view,
+        highlighted_share_url,
+        share_dialog_open,
     }
     .render()?;
     Ok(Html(html).into_response())

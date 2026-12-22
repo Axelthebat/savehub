@@ -48,6 +48,19 @@ pub fn build_router(state: AppState) -> Router {
             "/saves/{id}/delete",
             post(routes::saves::delete_save_submit),
         )
+        .route(
+            "/saves/{id}/share",
+            post(routes::share::create_share_link_submit),
+        )
+        .route(
+            "/saves/{id}/share/{link_id}/delete",
+            post(routes::share::revoke_share_link_submit),
+        )
+        .route("/s/{code}", get(routes::share::resolve_share_link))
+        .route(
+            "/s/{code}/download",
+            get(routes::share::resolve_share_download),
+        )
         .route("/media/images/{filename}", get(routes::media::serve_image))
         .route(
             "/login",
@@ -102,6 +115,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(_) => {}
                 Err(err) => {
                     tracing::warn!(error = %err, "failed to purge expired sessions");
+                }
+            }
+            match db::share_links::delete_expired_links(&cleanup_pool).await {
+                Ok(count) if count > 0 => {
+                    tracing::info!(removed = count, "purged expired share links");
+                }
+                Ok(_) => {}
+                Err(err) => {
+                    tracing::warn!(error = %err, "failed to purge expired share links");
                 }
             }
         }
