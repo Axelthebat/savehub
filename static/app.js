@@ -952,4 +952,37 @@ document.addEventListener("DOMContentLoaded", function () {
       setFormLoading(form, true);
     });
   });
+
+  // Theme toggle (dark / light, CSP-safe via data-theme + localStorage)
+  var themeToggleBtn = document.querySelector(".theme-toggle-btn");
+  var themeColorMeta = document.querySelector('meta[name="theme-color"]');
+
+  function syncThemeButton(theme) {
+    if (!themeToggleBtn) return;
+    var isLight = theme === "light";
+    themeToggleBtn.setAttribute("aria-pressed", isLight ? "true" : "false");
+    themeToggleBtn.setAttribute(
+      "aria-label",
+      isLight ? "Ativar tema escuro" : "Ativar tema claro"
+    );
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", isLight ? "#F5F7FB" : "#101318");
+    }
+  }
+
+  var initialTheme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  syncThemeButton(initialTheme);
+
+  if (themeToggleBtn) {
+    themeToggleBtn.addEventListener("click", function () {
+      var nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = nextTheme;
+      try {
+        localStorage.setItem("savehub-theme", nextTheme);
+      } catch (_err) {
+        // Ignore storage errors (private browsing)
+      }
+      syncThemeButton(nextTheme);
+    });
+  }
 });

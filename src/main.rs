@@ -185,10 +185,25 @@ async fn static_cache_headers_middleware(req: Request, next: Next) -> Response {
     let is_static = req.uri().path().starts_with("/static/");
     let mut resp = next.run(req).await;
     if is_static && (resp.status().is_success() || resp.status() == StatusCode::NOT_MODIFIED) {
-        resp.headers_mut().insert(
+        let headers = resp.headers_mut();
+        headers.insert(
             header::CACHE_CONTROL,
             header::HeaderValue::from_static("public, max-age=31536000, immutable"),
         );
+        let has_accept_encoding_vary = headers
+            .get_all(header::VARY)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .any(|s| {
+                s.split(',')
+                    .any(|part| part.trim().eq_ignore_ascii_case("accept-encoding"))
+            });
+        if !has_accept_encoding_vary {
+            headers.append(
+                header::VARY,
+                header::HeaderValue::from_static("Accept-Encoding"),
+            );
+        }
     }
     resp
 }

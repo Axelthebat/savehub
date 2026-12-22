@@ -12,6 +12,8 @@ use crate::db::social::CommentRow;
 use crate::db::versions::SaveVersionRow;
 use crate::markdown::DescriptionFormat;
 
+pub const ASSET_HASH: &str = env!("SAVEHUB_ASSET_HASH");
+
 pub struct SaveCardView {
     pub id: Uuid,
     pub title: String,

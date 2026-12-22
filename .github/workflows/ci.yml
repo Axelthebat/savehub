@@ -118,3 +118,66 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  e2e-browser:
+    name: Playwright Chromium E2E
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: savehub_test
+          POSTGRES_USER: savehub
+          POSTGRES_PASSWORD: ci-test-password-only
+        options: >-
+          --health-cmd="pg_isready -U savehub -d savehub_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_URL: postgres://savehub:ci-test-password-only@127.0.0.1:5432/savehub_test
+      DATA_DIR: /tmp/savehub-ci-e2e-data
+      BIND_ADDR: 127.0.0.1:3000
+      COOKIE_SECURE: "false"
+      TRUST_PROXY_HEADERS: "false"
+      ALLOW_REGISTRATION: "true"
+      SAVEHUB_BASE_URL: http://127.0.0.1:3000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build binary
+        run: cargo build --locked
+
+      - name: Set up Python & Playwright Chromium
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright
+        run: |
+          pip install --quiet playwright
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Run browser E2E suite
+        run: |
+          mkdir -p "$DATA_DIR"
+          ./target/debug/savehub &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health | grep -q '"database":"ok"'; then
+              break
+            fi
+            sleep 1
+          done
+          python3 tests/e2e_browser.py

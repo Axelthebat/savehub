@@ -19,6 +19,7 @@ COPY src ./src
 COPY migrations ./migrations
 COPY templates ./templates
 COPY static ./static
+COPY build.rs ./
 
 RUN touch src/main.rs && cargo build --release --locked
 

@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#101318">
   <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}'>
+  <script src="/static/theme-init.js?v={{ crate::templates::ASSET_HASH }}"></script>
   <title>{{ title }}</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="preload" href="/static/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   {% block head_meta %}{% endblock %}
-  <link rel="stylesheet" href="/static/style.css?v=4">
-  <script src="/static/htmx.min.js?v=4" defer></script>
-  <script src="/static/app.js?v=4" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v={{ crate::templates::ASSET_HASH }}">
+  <script src="/static/htmx.min.js?v={{ crate::templates::ASSET_HASH }}" defer></script>
+  <script src="/static/app.js?v={{ crate::templates::ASSET_HASH }}" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
@@ -29,10 +30,17 @@
         <span class="brand-name">SaveHub</span>
       </a>
 
-      <button type="button" class="mobile-menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Abrir menu">
-        <svg class="icon icon-menu" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#menu"></use></svg>
-        <svg class="icon icon-close" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#x"></use></svg>
-      </button>
+      <div class="header-end">
+        <button type="button" class="theme-toggle-btn" aria-label="Ativar tema claro" aria-pressed="false" title="Alternar tema claro/escuro">
+          <svg class="icon icon-sun" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#sun"></use></svg>
+          <svg class="icon icon-moon" width="18" height="18" aria-hidden="true"><use href="/static/icons.svg#moon"></use></svg>
+        </button>
+
+        <button type="button" class="mobile-menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Abrir menu">
+          <svg class="icon icon-menu" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#menu"></use></svg>
+          <svg class="icon icon-close" width="20" height="20" aria-hidden="true"><use href="/static/icons.svg#x"></use></svg>
+        </button>
+      </div>
 
       <nav id="main-nav" class="main-nav" aria-label="Navegação principal">
         <a class="nav-link{% if current_path == "/" %} active{% endif %}" href="/" {% if current_path == "/" %}aria-current="page"{% endif %}>Catálogo</a>
